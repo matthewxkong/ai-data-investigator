@@ -1,4 +1,4 @@
-> Current: [W10 SQL execution policy](progress/w10.md). W11 typed model tools are next. [W09](progress/w09.md) and W10 share P05.
+> Current: [W11 typed model tools](progress/w11.md). W12 bounded agent loop is next. [W09](progress/w09.md) and [W10](progress/w10.md) share P05.
 
 # Delivery progress
 
