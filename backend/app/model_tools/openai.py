@@ -5,7 +5,17 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from app.config import Settings
 from app.errors import ApiError
-from app.model_tools.contracts import ModelAnswer, ModelInput, ModelTurn, ToolCall, openai_tools
+from app.model_tools.contracts import (
+    Action,
+    Clarification,
+    ModelAnswer,
+    ModelInput,
+    ModelTurn,
+    NoArguments,
+    Refusal,
+    ToolCall,
+    openai_tools,
+)
 from app.model_tools.providers import Provider
 
 ENDPOINT = "https://api.openai.com/v1/responses"
@@ -39,13 +49,21 @@ class WireResponse(BaseModel):
     usage: WireUsage
 
 
-def decode_response(body: bytes) -> ModelTurn:
+def decode_response(body: bytes, *, terminal_tools: bool = False) -> ModelTurn:
     response = WireResponse.model_validate_json(body)
-    actions: list[ToolCall | ModelAnswer] = []
+    actions: list[Action] = []
     for element in response.output:
         if element.type == "reasoning":
             continue
         if element.type == "function_call":
+            if terminal_tools and element.arguments is not None:
+                if element.name == "ask_clarification":
+                    actions.append(Clarification.model_validate_json(element.arguments))
+                    continue
+                if element.name == "decline":
+                    NoArguments.model_validate_json(element.arguments)
+                    actions.append(Refusal(reason="outside_scope"))
+                    continue
             actions.append(
                 ToolCall.model_validate(
                     {
@@ -56,6 +74,9 @@ def decode_response(body: bytes) -> ModelTurn:
             )
             continue
         if element.type == "message" and element.role == "assistant":
+            if len(element.content) == 1 and element.content[0].get("type") == "refusal":
+                actions.append(Refusal(reason="provider_declined"))
+                continue
             blocks = [
                 block.get("text") for block in element.content if block.get("type") == "output_text"
             ]
@@ -85,7 +106,7 @@ class OpenAIProvider:
             "model": self.model,
             "instructions": INSTRUCTIONS,
             "input": request.model_dump_json(),
-            "tools": openai_tools(),
+            "tools": openai_tools(request.allowed_tools),
             "parallel_tool_calls": False,
             "max_output_tokens": max_output_tokens,
             "store": False,
@@ -112,7 +133,7 @@ class OpenAIProvider:
                         if len(body) + len(chunk) > MAX_RESPONSE:
                             raise ValueError("Provider response exceeds the byte limit.")
                         body.extend(chunk)
-            return decode_response(bytes(body))
+            return decode_response(bytes(body), terminal_tools=request.allowed_tools is not None)
         except httpx2.TimeoutException:
             raise ApiError(408, "model_timeout", "The model request timed out.") from None
         except httpx2.HTTPError:

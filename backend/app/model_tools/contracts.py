@@ -44,8 +44,22 @@ class ModelAnswer(Contract):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8192)]
 
 
+class Clarification(Contract):
+    kind: Literal["clarification"] = "clarification"
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
+
+
+class Refusal(Contract):
+    kind: Literal["refusal"] = "refusal"
+    reason: Literal["outside_scope", "provider_declined"]
+
+
+Terminal = ModelAnswer | Clarification | Refusal
+Action = ToolCall | Terminal
+
+
 class ModelTurn(Contract):
-    action: Annotated[ToolCall | ModelAnswer, Field(discriminator="kind")]
+    action: Annotated[Action, Field(discriminator="kind")]
     output_tokens: Annotated[int, Field(ge=0)]
 
 
@@ -56,10 +70,11 @@ class ModelInput(Contract):
     observations: tuple[Annotated[str, Field(max_length=8192)], ...] = Field(
         default=(), max_length=8
     )
+    allowed_tools: tuple[ToolName, ...] | None = Field(default=None, exclude=True)
 
 
-def openai_tools() -> list[dict[str, object]]:
-    return [
+def openai_tools(allowed: tuple[ToolName, ...] | None = None) -> list[dict[str, object]]:
+    specs: list[dict[str, object]] = [
         {
             "type": "function",
             "name": name,
@@ -72,5 +87,29 @@ def openai_tools() -> list[dict[str, object]]:
                 "additionalProperties": False,
             },
         }
-        for name in ARGUMENTS
+        for name in (ARGUMENTS if allowed is None else allowed)
     ]
+    if allowed is not None:
+        specs.extend(
+            {
+                "type": "function",
+                "name": name,
+                "description": description,
+                "strict": True,
+                "parameters": {
+                    "type": "object",
+                    "properties": properties,
+                    "required": list(properties),
+                    "additionalProperties": False,
+                },
+            }
+            for name, description, properties in (
+                (
+                    "ask_clarification",
+                    "Ask one focused question before continuing.",
+                    {"question": {"type": "string"}},
+                ),
+                ("decline", "End a request outside the data analysis scope.", {}),
+            )
+        )
+    return specs

@@ -7,7 +7,7 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.errors import ApiError
-from app.model_tools.contracts import ModelAnswer, ModelInput, ModelTurn, ToolCall
+from app.model_tools.contracts import Clarification, ModelAnswer, ModelInput, ModelTurn, ToolCall
 from app.model_tools.openai import ENDPOINT, OpenAIProvider, configured_provider
 from app.model_tools.providers import Limits, ModelSession, ScriptedProvider
 
@@ -125,3 +125,38 @@ def test_real_provider_requires_an_explicit_name_key_and_opt_in(settings: Settin
         configured_provider(enabled.model_copy(update={"model_api_key": SecretStr("synthetic")})),
         OpenAIProvider,
     )
+
+
+def test_responses_adapter_advertises_only_current_tools_and_decodes_clarification() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        payload = json.loads(request.content)
+        assert [item["name"] for item in payload["tools"]] == [
+            "inspect_schema",
+            "ask_clarification",
+            "decline",
+        ]
+        return httpx2.Response(
+            200,
+            json={
+                "status": "completed",
+                "usage": {"output_tokens": 21},
+                "output": [
+                    {
+                        "type": "function_call",
+                        "name": "ask_clarification",
+                        "arguments": '{"question":"Do you mean gross or net?"}',
+                    }
+                ],
+            },
+        )
+
+    provider = OpenAIProvider(
+        SecretStr("synthetic-key"), "fixture-model", transport=httpx2.MockTransport(handler)
+    )
+    turn = asyncio.run(
+        provider.next_turn(
+            ModelInput(question="Show sales.", allowed_tools=("inspect_schema",)),
+            max_output_tokens=128,
+        )
+    )
+    assert turn.action == Clarification(question="Do you mean gross or net?")
