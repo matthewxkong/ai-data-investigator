@@ -7,11 +7,13 @@ from app.config import Settings
 from app.database import Database
 from app.ingestion.deletion import DatasetDeletion
 from app.ingestion.service import IngestionService
+from app.model_tools.agent import InvestigationAgent
 from app.model_tools.openai import configured_provider
 from app.model_tools.providers import Limits, ModelSession
 from app.model_tools.tools import AnalyticalTools
 from app.query_worker import QueryWorker
 from app.repositories.datasets import DatasetRepository
+from app.repositories.events import EventRepository
 from app.repositories.investigations import InvestigationRepository
 from app.schema.repository import SchemaRepository
 from app.schema.service import SchemaService
@@ -24,6 +26,7 @@ class Services:
     database: Database
     datasets: DatasetRepository
     investigations: InvestigationRepository
+    events: EventRepository
     sessions: SessionStore
     ingestion: IngestionService
     deletion: DatasetDeletion
@@ -42,6 +45,12 @@ class Services:
             session_id=session_id,
         )
 
+    def investigation_agent(self) -> InvestigationAgent:
+        def tools(dataset_id: UUID, session_id: str) -> AnalyticalTools:
+            return self.analytical_tools(dataset_id, session_id=session_id)
+
+        return InvestigationAgent(self.events, tools)
+
 
 def create_services(settings: Settings) -> Services:
     database = Database(settings.database_path, timeout_seconds=settings.sqlite_timeout_seconds)
@@ -53,6 +62,7 @@ def create_services(settings: Settings) -> Services:
         database=database,
         datasets=datasets,
         investigations=InvestigationRepository(database),
+        events=EventRepository(database),
         sessions=sessions,
         ingestion=ingestion,
         deletion=DatasetDeletion(settings.data_dir, datasets),
