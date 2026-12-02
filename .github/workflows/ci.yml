@@ -44,7 +44,7 @@ jobs:
           ADI_TEST_QUERY_WORKER: "1"
         run: |
           docker build --tag adi-query-worker:local worker
-          uv run --locked pytest -q tests/test_query_worker.py
+          uv run --locked pytest -q tests/test_query_worker.py tests/test_investigation_agent.py
 
   frontend:
     name: Frontend / ${{ matrix.os }}

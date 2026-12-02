@@ -1,4 +1,4 @@
-> Current: [W10 SQL execution policy](progress/w10.md). W11 typed model tools are next. [W09](progress/w09.md) and W10 share P05.
+> Current: [W12 bounded investigation loop](progress/w12.md). W13 live investigation is next. [W11](progress/w11.md) and W12 share P06.
 
 # Delivery progress
 

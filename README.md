@@ -44,7 +44,7 @@ npm run dev
 
 Open <http://127.0.0.1:5173>. The page should report **API connected**. The API health endpoint is <http://127.0.0.1:8000/api/health> and interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
-Metadata storage is initialized on application startup. Readiness at <http://127.0.0.1:8000/api/ready> should return `{"status":"ready","metadata_schema_version":4}`. Liveness reports that the process responds; readiness checks only the metadata foundation, not a model provider or analytical worker.
+Metadata storage is initialized on application startup. Readiness at <http://127.0.0.1:8000/api/ready> should return `{"status":"ready","metadata_schema_version":5}`. Liveness reports that the process responds; readiness checks only the metadata foundation, not a model provider or analytical worker.
 
 ## Upload a local CSV
 

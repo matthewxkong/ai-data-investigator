@@ -339,14 +339,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Define provider-neutral model adapter.
-- [ ] Implement fake deterministic provider.
-- [ ] Connect one selected real model provider.
-- [ ] Define inspect_schema and profile_data tools.
-- [ ] Define run_sql result-handle contract.
-- [ ] Validate tool arguments and returned envelopes.
-- [ ] Add model timeout token and step budgets.
-- [ ] Check adapter behavior without paid API calls.
+- [x] Define provider-neutral model adapter.
+- [x] Implement fake deterministic provider.
+- [x] Add an opt-in OpenAI Responses API adapter.
+- [x] Define inspect_schema and profile_data tools.
+- [x] Define run_sql result-handle contract.
+- [x] Validate tool arguments and returned envelopes.
+- [x] Add model timeout, token, and step budgets.
+- [x] Check adapter behavior without paid API calls.
 
 ### W12 / D17 - Wednesday, November 25, 2026
 
@@ -356,14 +356,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Define investigation state and terminal states.
-- [ ] Implement tool dispatch and observation loop.
-- [ ] Restrict available tools by investigation state.
-- [ ] Add structured clarification and refusal states.
-- [ ] Persist tool calls results and execution events.
-- [ ] Keep raw cells out of model context by default.
-- [ ] Check success malformed calls and budget exhaustion.
-- [ ] Document agent contracts and merge P06.
+- [x] Define investigation state and terminal outcomes.
+- [x] Implement tool dispatch and observation loop.
+- [x] Restrict available tools by investigation state.
+- [x] Add structured clarification and refusal outcomes.
+- [x] Persist tool calls, results, and execution events.
+- [x] Keep raw cells out of model context by default.
+- [x] Check success, malformed calls, cancellation, and budget exhaustion.
+- [x] Document [agent contracts](investigation-agent.md).
+- [ ] Merge P06 after owner review.
 
 ### W13 / D21 - Sunday, November 29, 2026
 

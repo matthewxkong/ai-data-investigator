@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND_ROOT / "data"
     sqlite_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     model_api_key: SecretStr | None = Field(default=None, repr=False)
+    model_provider: Literal["disabled", "openai"] = "disabled"
+    model_name: str | None = Field(default=None, min_length=1, max_length=128)
     uploads_enabled: bool = True
     upload_max_bytes: int = Field(default=25_000_000, gt=0, le=25_000_000)
     upload_max_rows: int = Field(default=100_000, gt=0, le=100_000)

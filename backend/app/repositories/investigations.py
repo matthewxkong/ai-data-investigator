@@ -67,7 +67,8 @@ class InvestigationRepository:
         with self.database.connection(write=True) as connection:
             connection.execute(
                 "UPDATE investigations SET status = ?, updated_at = ? "
-                "WHERE id = ? AND session_id = ?",
+                "WHERE id = ? AND session_id = ? AND NOT EXISTS "
+                "(SELECT 1 FROM investigation_events WHERE investigation_id = investigations.id)",
                 (
                     validated_status.value,
                     datetime.now(UTC).isoformat(),

@@ -93,6 +93,19 @@ MIGRATIONS = (
             )""",
         ),
     ),
+    Migration(
+        version=5,
+        name="investigation_event_log",
+        statements=(
+            """CREATE TABLE investigation_events (
+                investigation_id TEXT NOT NULL REFERENCES investigations(id) ON DELETE CASCADE,
+                sequence INTEGER NOT NULL CHECK(sequence BETWEEN 1 AND 18),
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 131072),
+                PRIMARY KEY(investigation_id, sequence)
+            )""",
+        ),
+    ),
 )
 
 
