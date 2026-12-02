@@ -33,6 +33,9 @@ def validate_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
         "SELECT dataset_id, dataset_version, session_id FROM dataset_deletions LIMIT 0"
     )
+    connection.execute(
+        "SELECT investigation_id, sequence, created_at, payload FROM investigation_events LIMIT 0"
+    )
 
 
 class Database:

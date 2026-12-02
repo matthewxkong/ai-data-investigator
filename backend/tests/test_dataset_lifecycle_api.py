@@ -200,7 +200,7 @@ def test_v3_upgrade_preserves_existing_upload_and_session(
         assert client.get(url + "/preview").json()["rows"] == [
             [{"value": "legacy", "truncated": False}]
         ]
-        assert client.get("/api/ready").json()["metadata_schema_version"] == 4
+        assert client.get("/api/ready").json()["metadata_schema_version"] == 5
         assert client.delete(url).status_code == 204
 
 
