@@ -30,7 +30,7 @@ Health response, unchanged from day one:
 Readiness response:
 
 ```json
-{"status":"ready","metadata_schema_version":4}
+{"status":"ready","metadata_schema_version":5}
 ```
 
 Readiness checks metadata only. A successful response does not validate the CSV worker or imply a model/analytical query worker is ready. Probes read existing storage without creating replacement files. The configured SQLite timeout bounds waiting for locks. Readiness can recover after storage becomes available again; restarting with corrupt, incomplete, or incompatible storage instead fails startup.
@@ -80,6 +80,8 @@ Migration 2 adds hashed upload sessions and immutable import metadata (source ch
 Migration 3 adds revisioned schema overrides. Existing migration history, dataset versions, and upload sessions are preserved. Schema GET examines every row without storing a sample or changing data. PUT replaces the entire override map using `expected_revision`; an empty map resets overrides while incrementing the revision. Overrides are semantic metadata; physical columns remain VARCHAR. See [the schema contract](schema-inference.md) for types, validation, ambiguity rules, and resource boundaries.
 
 Migration 4 adds `dataset_deletions`, a queue that retains only IDs and ownership for pending file cleanup. Deletion removes import records, override metadata, and investigation records through SQLite foreign keys. The queue entry is removed once file cleanup succeeds.
+
+Migration 5 adds the internal [investigation event log](investigation-agent.md). Its entries, including locally retained SQL evidence, are deleted with the owning investigation.
 
 ## Verification
 

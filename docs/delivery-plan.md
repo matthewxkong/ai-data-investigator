@@ -356,14 +356,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Define investigation state and terminal states.
-- [ ] Implement tool dispatch and observation loop.
-- [ ] Restrict available tools by investigation state.
-- [ ] Add structured clarification and refusal states.
-- [ ] Persist tool calls results and execution events.
-- [ ] Keep raw cells out of model context by default.
-- [ ] Check success malformed calls and budget exhaustion.
-- [ ] Document agent contracts and merge P06.
+- [x] Define investigation state and terminal outcomes.
+- [x] Implement tool dispatch and observation loop.
+- [x] Restrict available tools by investigation state.
+- [x] Add structured clarification and refusal outcomes.
+- [x] Persist tool calls, results, and execution events.
+- [x] Keep raw cells out of model context by default.
+- [x] Check success, malformed calls, cancellation, and budget exhaustion.
+- [x] Document [agent contracts](investigation-agent.md).
+- [ ] Merge P06 after owner review.
 
 ### W13 / D21 - Sunday, November 29, 2026
 
