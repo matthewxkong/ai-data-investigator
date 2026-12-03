@@ -45,7 +45,9 @@ class EventRepository:
             (str(run_id), sequence, stamp, event.model_dump_json()),
         )
 
-    def start(self, run_id: UUID, *, session_id: str) -> InvestigationMetadata:
+    def start(
+        self, run_id: UUID, *, session_id: str, start_event: Started | None = None
+    ) -> InvestigationMetadata:
         stamp = datetime.now(UTC)
         with self.database.connection(write=True) as connection:
             run = self.owned(connection, run_id, session_id)
@@ -55,7 +57,7 @@ class EventRepository:
                 "UPDATE investigations SET status = 'running', updated_at = ? WHERE id = ?",
                 (stamp.isoformat(), str(run_id)),
             )
-            self.insert(connection, run_id, Started(), stamp.isoformat())
+            self.insert(connection, run_id, start_event or Started(), stamp.isoformat())
         return run.model_copy(update={"status": InvestigationStatus.RUNNING, "updated_at": stamp})
 
     def append(
