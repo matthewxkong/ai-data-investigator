@@ -1,4 +1,5 @@
 from typing import Annotated, Any, Literal, cast
+from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter
 
@@ -9,6 +10,8 @@ from app.models import InvestigationStatus
 
 class Started(Contract):
     kind: Literal["started"] = "started"
+    model_name: Annotated[str, Field(max_length=128)] | None = None
+    aggregate_sharing: bool = False
 
 
 class ToolStarted(Contract):
@@ -25,6 +28,7 @@ class ToolSucceeded(Contract):
 class Finished(Contract):
     kind: Literal["finished"] = "finished"
     outcome: Annotated[Terminal, Field(discriminator="kind")]
+    evidence: tuple[UUID, ...] = Field(default=(), max_length=8)
 
 
 class Stopped(Contract):

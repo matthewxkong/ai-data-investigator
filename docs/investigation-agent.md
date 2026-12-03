@@ -6,6 +6,6 @@ Schema inspection comes first. After it succeeds, the model can request one prof
 
 The ordered event log records tool names, typed outcomes, and successful SQL with its result rows, locally in SQLite. The model receives only schema and profile summaries and query result handles. The application does not forward query rows, raw provider responses, or failed tool argument payloads. An owner can read the log through the internal repository; deleting the dataset removes the investigation and its evidence. An answer, a clarification request, and a refusal are distinct terminal events under the existing completed metadata status.
 
-In-process cancellation is recorded, and an already running synchronous tool can finish under its own bounds without appending another event. Work is not resumed after a process crash; a live HTTP lifecycle and interactive clarification are later milestones.
+In-process cancellation is recorded, and an already running synchronous tool can finish under its own bounds without appending another event. Work is not resumed after a process crash. The [live HTTP workflow](live-investigation.md) is opt-in and may share bounded aggregates. Interactive clarification remains a later milestone.
 
 From `backend`, run `uv run --locked pytest -q tests/test_investigation_agent.py`. The default test uses a scripted model and a simulated SQL worker. To verify the same run with Docker, build the [query worker image](query-worker.md) and set `ADI_TEST_QUERY_WORKER=1`. Neither path requires an API key.

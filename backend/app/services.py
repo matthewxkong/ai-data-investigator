@@ -1,6 +1,7 @@
 """Per-application services; repositories open their own short-lived connections."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from threading import BoundedSemaphore
 from uuid import UUID
 
 from app.config import Settings
@@ -32,6 +33,7 @@ class Services:
     deletion: DatasetDeletion
     schema: SchemaService
     query_worker: QueryWorker
+    live_investigations: BoundedSemaphore = field(default_factory=lambda: BoundedSemaphore(2))
 
     def model_session(self, limits: Limits | None = None) -> ModelSession:
         return ModelSession(configured_provider(self.settings), limits or Limits())

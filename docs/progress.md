@@ -1,4 +1,4 @@
-> Current: [W12 bounded investigation loop](progress/w12.md). W13 live investigation is next. [W11](progress/w11.md) and W12 share P06.
+> Current: [W13 investigation API and evidence](progress/w13.md). The five live benchmark cases await provider configuration. [W11](progress/w11.md) and [W12](progress/w12.md) share P06.
 
 # Delivery progress
 
