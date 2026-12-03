@@ -1,6 +1,6 @@
 # Local query worker
 
-The backend service looks up the selected import using its owning session. It can run a fixed row count or a [policy-approved analytical SELECT](sql-policy.md) in a fresh Linux container. No HTTP route or model tool invokes it yet.
+The backend service looks up the selected import using its owning session. It runs a fixed row count or a [policy-approved analytical SELECT](sql-policy.md) in a fresh Linux container. Live investigations reach it through the typed `run_sql` tool.
 
 Build the image and run the isolation tests from `backend` on Docker Engine (Linux) or Docker Desktop configured for Linux containers (Windows):
 

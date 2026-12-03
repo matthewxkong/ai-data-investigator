@@ -374,14 +374,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Add create-investigation API endpoint.
-- [ ] Compose schema and metric-definition context.
-- [ ] Route generated SQL through policy and worker.
-- [ ] Return bounded aggregate results to the model.
-- [ ] Generate answer with evidence references.
-- [ ] Save result artifacts and selected model metadata.
+- [x] Add create-investigation API endpoint.
+- [x] Compose schema and metric-definition context.
+- [x] Route generated SQL through policy and worker.
+- [x] Return bounded aggregate results to the model with consent.
+- [x] Return an answer linked to executed evidence.
+- [x] Save result artifacts and selected model metadata.
 - [ ] Run five live questions and inspect outcomes.
-- [ ] Write first end-to-end walkthrough.
+- [x] Write the [end-to-end walkthrough](live-investigation.md).
 
 ### W14 / D22 - Monday, November 30, 2026
 
