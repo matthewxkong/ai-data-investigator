@@ -15,10 +15,10 @@ def test_application_starts_and_exposes_its_health_contract(settings: Settings) 
         assert "/api/health" in schema["paths"]
 
 
-def test_unimplemented_investigation_endpoint_is_unavailable(settings: Settings) -> None:
+def test_investigation_endpoint_requires_an_upload_session(settings: Settings) -> None:
     with TestClient(create_app(settings)) as client:
         response = client.post("/api/investigations", json={"question": "Show revenue"})
-        assert response.status_code == 404
+        assert response.status_code == 401
 
 
 def test_startup_initializes_storage_and_exposes_readiness(settings: Settings) -> None:

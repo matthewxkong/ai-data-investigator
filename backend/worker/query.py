@@ -63,7 +63,12 @@ def select_rows(sql: str) -> bytes:
             field[0] for field in connection.execute("SELECT * FROM data LIMIT 0").description
         }
         statement, parameters = parse_select(sql, columns).compile()
-        result = connection.execute(statement, parameters)
+        try:
+            result = connection.execute(statement, parameters)
+        except duckdb.BinderException:
+            return encode({"schema_version": 1, "error": "sql_binding"})
+        except duckdb.ConversionException:
+            return encode({"schema_version": 1, "error": "sql_conversion"})
         names = [field[0] for field in result.description]
         envelope: dict[str, object] = {
             "schema_version": 1,

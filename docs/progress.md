@@ -1,4 +1,4 @@
-> Current: [W12 bounded investigation loop](progress/w12.md). W13 live investigation is next. [W11](progress/w11.md) and W12 share P06.
+> Current: [W14 clarification and query recovery](progress/w14.md). W15 numeric grounding is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 

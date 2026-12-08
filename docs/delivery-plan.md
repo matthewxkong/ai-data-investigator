@@ -374,14 +374,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Add create-investigation API endpoint.
-- [ ] Compose schema and metric-definition context.
-- [ ] Route generated SQL through policy and worker.
-- [ ] Return bounded aggregate results to the model.
-- [ ] Generate answer with evidence references.
-- [ ] Save result artifacts and selected model metadata.
+- [x] Add create-investigation API endpoint.
+- [x] Compose schema and metric-definition context.
+- [x] Route generated SQL through policy and worker.
+- [x] Return bounded aggregate results to the model with consent.
+- [x] Return an answer linked to executed evidence.
+- [x] Save result artifacts and selected model metadata.
 - [ ] Run five live questions and inspect outcomes.
-- [ ] Write first end-to-end walkthrough.
+- [x] Write the [end-to-end walkthrough](live-investigation.md).
 
 ### W14 / D22 - Monday, November 30, 2026
 
@@ -391,14 +391,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Detect missing measures and ambiguous column references.
-- [ ] Ask targeted clarification before execution.
-- [ ] Accept a clarification response through the API.
-- [ ] Classify SQL errors for bounded repair.
-- [ ] Cap repair attempts and prevent retry loops.
-- [ ] Stop cleanly on cancellation or exhausted budgets.
-- [ ] Exercise unknown columns ambiguous dates and empty results.
-- [ ] Record recovery examples and merge P07.
+- [x] Detect ambiguous shorthand dates and underspecified totals; prompt the model to clarify column and metric choices.
+- [x] Ask targeted clarification before execution.
+- [x] Accept a clarification response through the API.
+- [x] Classify SQL errors for bounded repair.
+- [x] Cap repair attempts and prevent retry loops.
+- [x] Stop cleanly on cancellation or exhausted budgets.
+- [x] Exercise unknown columns, ambiguous dates, and empty results.
+- [x] Record [recovery examples](live-investigation.md#clarify-or-recover).
+- [ ] Merge P07 after owner review.
 
 ### W15 / D23 - Tuesday, December 01, 2026
 

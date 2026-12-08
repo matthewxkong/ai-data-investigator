@@ -15,7 +15,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.errors import ApiError
 from app.repositories.datasets import DatasetRepository
-from worker.policy import MAX_CELL, MAX_COLUMNS, MAX_OUTPUT, MAX_ROWS, PolicyDenied, parse_select
+from worker.policy import (
+    MAX_CELL,
+    MAX_COLUMNS,
+    MAX_OUTPUT,
+    MAX_ROWS,
+    PolicyDenied,
+    UnknownColumn,
+    parse_select,
+)
 
 IMAGE = "adi-query-worker:local"
 DATASET_MOUNT = "/input/data.duckdb"
@@ -42,6 +50,13 @@ class SelectResult(BaseModel):
         Field(max_length=MAX_ROWS)
     )
     truncated: bool
+
+
+class SelectFailure(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    schema_version: Literal[1]
+    error: Literal["sql_binding", "sql_conversion"]
 
 
 def dataset_file(data_dir: Path, dataset_id: UUID, version: UUID) -> Path:
@@ -245,6 +260,8 @@ class QueryWorker:
                     parse_select(sql, {column.safe_name for column in imported.columns})
                     encoded = sql.encode("utf-8")
                     request = len(encoded).to_bytes(4, "big") + encoded
+                except UnknownColumn as error:
+                    raise ApiError(422, "sql_unknown_column", str(error)) from None
                 except PolicyDenied as error:
                     raise ApiError(422, "sql_policy_denied", str(error)) from None
                 except UnicodeError:
@@ -272,7 +289,13 @@ class QueryWorker:
                 ) from None
             try:
                 if request is not None:
-                    selected = SelectResult.model_validate_json(output)
+                    try:
+                        selected = SelectResult.model_validate_json(output)
+                    except ValueError:
+                        failure = SelectFailure.model_validate_json(output)
+                        raise ApiError(
+                            422, failure.error, "Revise the query using the schema."
+                        ) from None
                     if any(len(row) != len(selected.columns) for row in selected.rows):
                         raise ValueError("Inconsistent result width.")
                     return selected

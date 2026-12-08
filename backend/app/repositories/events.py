@@ -7,11 +7,14 @@ from app.errors import ApiError
 from app.model_tools.events import (
     EVENT_ADAPTER,
     MAX_EVENTS,
+    AwaitingClarification,
+    Clarified,
     Event,
     Finished,
     RecordedEvent,
     Started,
     Stopped,
+    ToolFailed,
     ToolStarted,
     ToolSucceeded,
 )
@@ -45,7 +48,9 @@ class EventRepository:
             (str(run_id), sequence, stamp, event.model_dump_json()),
         )
 
-    def start(self, run_id: UUID, *, session_id: str) -> InvestigationMetadata:
+    def start(
+        self, run_id: UUID, *, session_id: str, start_event: Started | None = None
+    ) -> InvestigationMetadata:
         stamp = datetime.now(UTC)
         with self.database.connection(write=True) as connection:
             run = self.owned(connection, run_id, session_id)
@@ -55,13 +60,18 @@ class EventRepository:
                 "UPDATE investigations SET status = 'running', updated_at = ? WHERE id = ?",
                 (stamp.isoformat(), str(run_id)),
             )
-            self.insert(connection, run_id, Started(), stamp.isoformat())
+            self.insert(connection, run_id, start_event or Started(), stamp.isoformat())
         return run.model_copy(update={"status": InvestigationStatus.RUNNING, "updated_at": stamp})
 
     def append(
         self,
         run_id: UUID,
-        event: ToolStarted | ToolSucceeded | Finished | Stopped,
+        event: ToolStarted
+        | ToolSucceeded
+        | Finished
+        | Stopped
+        | ToolFailed
+        | AwaitingClarification,
         *,
         session_id: str,
     ) -> None:
@@ -72,7 +82,7 @@ class EventRepository:
                 raise ApiError(409, "investigation_state", "The investigation is not running.")
             self.insert(connection, run_id, event, stamp)
             status = InvestigationStatus.RUNNING
-            if isinstance(event, Finished):
+            if isinstance(event, (Finished, AwaitingClarification)):
                 status = InvestigationStatus.COMPLETED
             elif isinstance(event, Stopped):
                 status = event.status
@@ -81,14 +91,39 @@ class EventRepository:
                 (status.value, stamp, str(run_id)),
             )
 
-    def list(self, run_id: UUID, *, session_id: str) -> list[RecordedEvent]:
-        with self.database.connection() as connection:
-            rows = connection.execute(
-                "SELECT e.sequence, e.created_at, e.payload FROM investigation_events e "
-                "JOIN investigations i ON i.id = e.investigation_id "
-                "WHERE i.id = ? AND i.session_id = ? ORDER BY e.sequence",
-                (str(run_id), session_id),
-            ).fetchall()
+    def resume(
+        self, run_id: UUID, *, session_id: str, answer: str, model_name: str | None
+    ) -> tuple[InvestigationMetadata, list[RecordedEvent], AwaitingClarification]:
+        stamp = datetime.now(UTC).isoformat()
+        with self.database.connection(write=True) as connection:
+            run = self.owned(connection, run_id, session_id)
+            records = self.read(connection, run_id, session_id)
+            first = records[0].event if records else None
+            pending = records[-1].event if records else None
+            if (
+                run.status != InvestigationStatus.COMPLETED
+                or not isinstance(pending, AwaitingClarification)
+                or not isinstance(first, Started)
+                or not first.aggregate_sharing
+            ):
+                raise ApiError(409, "investigation_state", "No clarification is pending.")
+            if first.model_name != model_name:
+                raise ApiError(409, "investigation_model_changed", "Restore the original model.")
+            self.insert(connection, run_id, Clarified(answer=answer), stamp)
+            connection.execute(
+                "UPDATE investigations SET status = 'running', updated_at = ? WHERE id = ?",
+                (stamp, str(run_id)),
+            )
+        return run, records, pending
+
+    @staticmethod
+    def read(connection: sqlite3.Connection, run_id: UUID, session_id: str) -> list[RecordedEvent]:
+        rows = connection.execute(
+            "SELECT e.sequence, e.created_at, e.payload FROM investigation_events e "
+            "JOIN investigations i ON i.id = e.investigation_id "
+            "WHERE i.id = ? AND i.session_id = ? ORDER BY e.sequence",
+            (str(run_id), session_id),
+        ).fetchall()
         return [
             RecordedEvent(
                 sequence=row[0],
@@ -97,3 +132,16 @@ class EventRepository:
             )
             for row in rows
         ]
+
+    def snapshot(
+        self, run_id: UUID, *, session_id: str
+    ) -> tuple[InvestigationMetadata, list[RecordedEvent]]:
+        with self.database.connection() as connection:
+            connection.execute("BEGIN")
+            return self.owned(connection, run_id, session_id), self.read(
+                connection, run_id, session_id
+            )
+
+    def list(self, run_id: UUID, *, session_id: str) -> list[RecordedEvent]:
+        with self.database.connection() as connection:
+            return self.read(connection, run_id, session_id)
