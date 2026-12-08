@@ -27,6 +27,10 @@ INSTRUCTIONS = (
     "For summary questions, prefer COUNT, SUM, or AVG with explicit numeric casts. "
     "Aggregate observations list columns in the same order as the SQL projection. "
     "If a tool returns only a local result reference, do not guess its values."
+    " Before running SQL, ask one focused clarification if a measure, column, date range,"
+    " or date format is ambiguous. Use the user's clarification if provided."
+    " When a query repair observation appears, submit a different query using its hint."
+    " An empty result means no matching rows, not a numeric measurement."
 )
 
 

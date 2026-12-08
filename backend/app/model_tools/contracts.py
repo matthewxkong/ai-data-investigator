@@ -74,6 +74,9 @@ class ModelInput(Contract):
     metric_context: Annotated[str, Field(max_length=1024)] = Field(
         default="", exclude_if=lambda value: not value
     )
+    clarification: Annotated[str, Field(max_length=2700)] = Field(
+        default="", exclude_if=lambda value: not value
+    )
 
 
 def openai_tools(allowed: tuple[ToolName, ...] | None = None) -> list[dict[str, object]]:
