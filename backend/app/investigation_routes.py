@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
@@ -7,7 +8,7 @@ from app.errors import ApiError
 from app.ingestion.routes import SESSION_ERRORS, resolve_owner
 from app.model_tools.contracts import Contract
 from app.model_tools.disclosure import AggregateDisclosure
-from app.model_tools.events import RecordedEvent
+from app.model_tools.events import AwaitingClarification, ClarificationText, RecordedEvent
 from app.models import InvestigationStatus, Question
 from app.repositories import MetadataNotFoundError
 from app.services import Services
@@ -24,11 +25,15 @@ class CreateInvestigation(Contract):
 class InvestigationResponse(Contract):
     id: UUID
     dataset_id: UUID
-    status: InvestigationStatus
+    status: InvestigationStatus | Literal["awaiting_clarification"]
     events: list[RecordedEvent]
 
 
-async def read_create(request: Request) -> CreateInvestigation:
+class ClarificationReply(Contract):
+    answer: ClarificationText
+
+
+async def read_body(request: Request) -> bytearray:
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if media_type != "application/json":
         raise ApiError(415, "unsupported_media_type", "Send an application/json request.")
@@ -37,6 +42,11 @@ async def read_create(request: Request) -> CreateInvestigation:
         if len(body) + len(chunk) > 24 * 1024:
             raise ApiError(413, "request_too_large", "The investigation request is too large.")
         body.extend(chunk)
+    return body
+
+
+async def read_create(request: Request) -> CreateInvestigation:
+    body = await read_body(request)
     try:
         return CreateInvestigation.model_validate_json(body)
     except ValueError:
@@ -46,14 +56,13 @@ async def read_create(request: Request) -> CreateInvestigation:
 
 
 def read_owned(services: Services, run_id: UUID, owner: str) -> InvestigationResponse:
-    run = services.investigations.get(run_id, session_id=owner)
-    if run is None:
-        raise ApiError(404, "not_found", "Investigation not found.")
+    run, events = services.events.snapshot(run_id, session_id=owner)
+    waiting = bool(events and isinstance(events[-1].event, AwaitingClarification))
     return InvestigationResponse(
         id=run.id,
         dataset_id=run.dataset_id,
-        status=run.status,
-        events=services.events.list(run.id, session_id=owner),
+        status="awaiting_clarification" if waiting else run.status,
+        events=events,
     )
 
 
@@ -114,3 +123,51 @@ def get_investigation(run_id: UUID, request: Request, response: Response) -> Inv
     result = read_owned(services, run_id, grant.owner_id)
     response.headers["Cache-Control"] = "no-store"
     return result
+
+
+@router.post(
+    "/{run_id}/clarification",
+    responses=SESSION_ERRORS,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": ClarificationReply.model_json_schema()}},
+        },
+    },
+)
+async def answer_clarification(
+    run_id: UUID, request: Request, response: Response
+) -> InvestigationResponse:
+    services, grant = resolve_owner(request)
+    run = read_owned(services, run_id, grant.owner_id)
+    if run.status != "awaiting_clarification":
+        raise ApiError(409, "investigation_state", "No clarification is pending.")
+    raw = await read_body(request)
+    try:
+        reply = ClarificationReply.model_validate_json(raw)
+    except ValueError:
+        raise ApiError(
+            422, "validation_error", "Provide a nonempty clarification answer."
+        ) from None
+    imported = services.datasets.get_import(run.dataset_id, session_id=grant.owner_id)
+    if imported is None:
+        raise ApiError(404, "not_found", "Dataset not found.")
+    if not services.live_investigations.acquire(blocking=False):
+        raise ApiError(429, "investigations_busy", "Two live investigations are already running.")
+    try:
+        await services.investigation_agent().resume(
+            run_id,
+            session_id=grant.owner_id,
+            model=services.model_session(),
+            answer=reply.answer,
+            model_name=services.settings.model_name,
+            disclosure=AggregateDisclosure(
+                frozenset(column.safe_name for column in imported.columns),
+                imported.sha256,
+            ),
+        )
+        result = read_owned(services, run_id, grant.owner_id)
+        response.headers["Cache-Control"] = "no-store"
+        return result
+    finally:
+        services.live_investigations.release()
