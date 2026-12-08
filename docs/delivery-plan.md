@@ -391,14 +391,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Detect missing measures and ambiguous column references.
-- [ ] Ask targeted clarification before execution.
-- [ ] Accept a clarification response through the API.
-- [ ] Classify SQL errors for bounded repair.
-- [ ] Cap repair attempts and prevent retry loops.
-- [ ] Stop cleanly on cancellation or exhausted budgets.
-- [ ] Exercise unknown columns ambiguous dates and empty results.
-- [ ] Record recovery examples and merge P07.
+- [x] Detect ambiguous shorthand dates and underspecified totals; prompt the model to clarify column and metric choices.
+- [x] Ask targeted clarification before execution.
+- [x] Accept a clarification response through the API.
+- [x] Classify SQL errors for bounded repair.
+- [x] Cap repair attempts and prevent retry loops.
+- [x] Stop cleanly on cancellation or exhausted budgets.
+- [x] Exercise unknown columns, ambiguous dates, and empty results.
+- [x] Record [recovery examples](live-investigation.md#clarify-or-recover).
+- [ ] Merge P07 after owner review.
 
 ### W15 / D23 - Tuesday, December 01, 2026
 
