@@ -51,6 +51,10 @@ class PolicyDenied(ValueError):
     """A static message describes which part of the allowed grammar to use."""
 
 
+class UnknownColumn(PolicyDenied):
+    """A SELECT references a name outside the current column set."""
+
+
 @dataclass(frozen=True)
 class Expression:
     kind: Literal["column", "literal", "call", "binary", "cast", "star", "null", "isnull"]
@@ -156,7 +160,7 @@ class Parser:
     def column(self) -> str:
         value = self.name()
         if value not in self.columns:
-            raise PolicyDenied("Reference a column listed in the dataset schema.")
+            raise UnknownColumn("Reference a column listed in the dataset schema.")
         return value
 
     def atom(self, depth: int) -> Expression:
@@ -183,7 +187,7 @@ class Parser:
         name = self.name()
         if not self.take("("):
             if name not in self.columns:
-                raise PolicyDenied("Reference a column listed in the dataset schema.")
+                raise UnknownColumn("Reference a column listed in the dataset schema.")
             return Expression("column", name)
         function = name.upper()
         if function == "TRY_CAST":
@@ -265,7 +269,7 @@ class Parser:
             while True:
                 name = self.name()
                 if name not in self.columns and name not in aliases:
-                    raise PolicyDenied("Order by a dataset column or an explicit result alias.")
+                    raise UnknownColumn("Order by a dataset column or an explicit result alias.")
                 descending = self.take("DESC")
                 if not descending:
                     self.take("ASC")

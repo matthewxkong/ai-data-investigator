@@ -166,6 +166,12 @@ def test_container_counts_owned_import_and_has_only_one_read_only_mount(
             assert selected.columns == ["label"]
             assert selected.rows == [["SECOND"]]
             assert not selected.truncated
+            with pytest.raises(ApiError) as error:
+                services.query_worker.select(
+                    dataset, session_id=session.owner_id, sql="SELECT SUM(name) FROM data"
+                )
+            assert (error.value.status_code, error.value.code) == (422, "sql_binding")
+            assert "VARCHAR" not in error.value.message
             with_long_cell = "x" * 300
             long_upload = client.post(
                 "/api/datasets",
