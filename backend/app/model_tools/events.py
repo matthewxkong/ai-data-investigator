@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter
 
-from app.model_tools.contracts import Contract, Terminal, ToolName
+from app.model_tools.contracts import Clarification, Contract, Terminal, ToolName
 from app.model_tools.tools import ProfileSummary, QueryHandle, SavedResult, SchemaSummary
 from app.models import InvestigationStatus
 
@@ -17,6 +17,7 @@ class Started(Contract):
 class ToolStarted(Contract):
     kind: Literal["tool_started"] = "tool_started"
     tool: ToolName
+    query_digest: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")] | None = None
 
 
 class ToolSucceeded(Contract):
@@ -37,8 +38,43 @@ class Stopped(Contract):
     code: Annotated[str, StringConstraints(pattern=r"^[a-z_]{1,48}$")]
 
 
+RepairCode = Literal["sql_unknown_column", "sql_binding", "sql_conversion"]
+
+
+class ToolFailed(Contract):
+    kind: Literal["tool_failed"] = "tool_failed"
+    code: RepairCode
+    retry_number: int = Field(ge=0, le=2)
+
+
+ClarificationText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+]
+
+
+class AwaitingClarification(Contract):
+    kind: Literal["awaiting_clarification"] = "awaiting_clarification"
+    prompt: Clarification
+    remaining_steps: int = Field(ge=1, le=8)
+    remaining_tokens: int = Field(ge=128, le=8192)
+    remaining_seconds: float = Field(gt=0, le=120, allow_inf_nan=False)
+
+
+class Clarified(Contract):
+    kind: Literal["clarified"] = "clarified"
+    answer: ClarificationText
+
+
 Event = Annotated[
-    Started | ToolStarted | ToolSucceeded | Finished | Stopped, Field(discriminator="kind")
+    Started
+    | ToolStarted
+    | ToolSucceeded
+    | Finished
+    | Stopped
+    | ToolFailed
+    | AwaitingClarification
+    | Clarified,
+    Field(discriminator="kind"),
 ]
 EVENT_ADAPTER: TypeAdapter[Event] = TypeAdapter(cast(Any, Event))
 MAX_EVENTS = 18
