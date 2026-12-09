@@ -10,6 +10,7 @@ from app.errors import ApiError
 from app.model_tools.contracts import (
     Action,
     Clarification,
+    FindingDraft,
     ModelAnswer,
     ModelInput,
     QueryArguments,
@@ -28,8 +29,9 @@ from app.model_tools.events import (
     ToolStarted,
     ToolSucceeded,
 )
+from app.model_tools.grounding import EligibleEvidence, eligible, ground
 from app.model_tools.providers import ModelSession
-from app.model_tools.tools import AnalyticalTools, QueryHandle, ToolOutput
+from app.model_tools.tools import AnalyticalTools, QueryHandle
 from app.models import InvestigationMetadata, InvestigationStatus
 from app.repositories.events import EventRepository
 from worker.policy import PolicyDenied, tokenize
@@ -83,6 +85,7 @@ def context(
     allowed: tuple[ToolName, ...],
     metrics: str = "",
     clarification: str = "",
+    findings: dict[str, EligibleEvidence] | None = None,
 ) -> ModelInput:
     retained = list(observations)
     while True:
@@ -92,6 +95,7 @@ def context(
             allowed_tools=allowed,
             metric_context=metrics,
             clarification=clarification,
+            allow_findings=findings is not None and any(item in findings for item in retained),
         )
         if not retained or len(request.model_dump_json().encode("utf-8")) <= MAX_CONTEXT_BYTES:
             return request
@@ -106,24 +110,29 @@ def allowed_tools(seen: set[ToolName]) -> tuple[ToolName, ...]:
     return ("run_sql",)
 
 
-def perform(tools: AnalyticalTools, call: ToolCall) -> tuple[ToolOutput, ToolSucceeded]:
+def perform(tools: AnalyticalTools, call: ToolCall) -> ToolSucceeded:
     output = tools.dispatch(call)
     result = tools.local_result(output.result_id) if isinstance(output, QueryHandle) else None
-    return output, ToolSucceeded(output=output, local_result=result)
+    return ToolSucceeded(output=output, local_result=result)
 
 
 def observe(
-    event: ToolSucceeded, disclosure: AggregateDisclosure | None, evidence: list[UUID]
+    event: ToolSucceeded,
+    disclosure: AggregateDisclosure | None,
+    evidence: dict[str, EligibleEvidence],
 ) -> str:
     saved = event.local_result
     if disclosure is not None and saved is not None:
-        summary = disclosure.summarize(saved)
-        if summary is not None:
-            evidence.append(saved.handle.result_id)
-            return summary.model_dump_json()
-        if not saved.result.rows and not saved.result.truncated:
-            evidence.append(saved.handle.result_id)
-            return "The query returned no matching rows. " + saved.handle.model_dump_json()
+        approved = eligible(saved, disclosure)
+        if approved is not None:
+            summary = approved.observation
+            observation = (
+                summary.model_dump_json()
+                if summary is not None
+                else "The query returned no matching rows. " + saved.handle.model_dump_json()
+            )
+            evidence[observation] = approved
+            return observation
     return event.output.model_dump_json()
 
 
@@ -184,13 +193,16 @@ class InvestigationAgent:
             tools = self.tool_factory(run.dataset_id, session_id)
             observations: list[str] = []
             seen: set[ToolName] = set()
-            evidence: list[UUID] = []
+            evidence: dict[str, EligibleEvidence] = {}
+            truncated_results = False
             attempted: set[str] = set()
             repairs = 0
             for record in records or []:
                 previous = record.event
                 if isinstance(previous, ToolSucceeded):
                     seen.add(previous.output.tool)
+                    if previous.local_result is not None and previous.local_result.result.truncated:
+                        truncated_results = True
                     observations.append(observe(previous, disclosure, evidence))
                 elif isinstance(previous, ToolStarted) and previous.query_digest is not None:
                     attempted.add(previous.query_digest)
@@ -203,14 +215,42 @@ class InvestigationAgent:
             )
             while True:
                 allowed = allowed_tools(seen)
+                request = context(
+                    run.question,
+                    observations[-8:],
+                    allowed,
+                    metrics,
+                    clarification,
+                    evidence if disclosure is not None else None,
+                )
                 action: Action
                 if pending is not None:
                     action = pending
                 else:
-                    turn = await model.step(
-                        context(run.question, observations[-8:], allowed, metrics, clarification)
-                    )
+                    turn = await model.step(request)
                     action = turn.action
+                if isinstance(action, FindingDraft):
+                    if disclosure is None:
+                        raise ApiError(422, "invalid_evidence", "Findings require a live run.")
+                    visible = {
+                        evidence[item].saved.handle.result_id: evidence[item]
+                        for item in request.observations
+                        if item in evidence
+                    }
+                    report = ground(
+                        action,
+                        visible,
+                        source_sha256=disclosure.source_sha256,
+                        truncated_results=truncated_results,
+                    )
+                    terminal: TerminalEvent = Finished(
+                        outcome=ModelAnswer(text=report.render()),
+                        evidence=tuple(
+                            dict.fromkeys(finding.result_id for finding in report.findings)
+                        ),
+                        report=report,
+                    )
+                    break
                 if isinstance(action, Clarification) and disclosure is not None:
                     if clarification:
                         raise ApiError(
@@ -219,7 +259,7 @@ class InvestigationAgent:
                     seconds = model.deadline - time.monotonic()
                     if seconds <= 0 or model.remaining_steps < 1 or model.remaining_tokens < 128:
                         raise ApiError(422, "model_budget", "No budget remains for clarification.")
-                    terminal: TerminalEvent = AwaitingClarification(
+                    terminal = AwaitingClarification(
                         prompt=action,
                         remaining_steps=model.remaining_steps,
                         remaining_tokens=model.remaining_tokens,
@@ -227,14 +267,11 @@ class InvestigationAgent:
                     )
                     break
                 if not isinstance(action, ToolCall):
-                    if isinstance(action, ModelAnswer) and disclosure is not None and not evidence:
+                    if isinstance(action, ModelAnswer) and disclosure is not None:
                         raise ApiError(
-                            422, "evidence_required", "An answer requires an executed aggregate."
+                            422, "evidence_required", "Use report_findings with executed evidence."
                         )
-                    terminal = Finished(
-                        outcome=action,
-                        evidence=tuple(evidence) if isinstance(action, ModelAnswer) else (),
-                    )
+                    terminal = Finished(outcome=action)
                     break
                 if action.name not in allowed:
                     raise ApiError(
@@ -255,7 +292,7 @@ class InvestigationAgent:
                     raise TimeoutError
                 try:
                     async with asyncio.timeout(remaining):
-                        _, event = await asyncio.to_thread(perform, tools, action)
+                        event = await asyncio.to_thread(perform, tools, action)
                 except ApiError as error:
                     if action.name != "run_sql" or error.code not in REPAIR_HINTS:
                         raise
@@ -275,6 +312,8 @@ class InvestigationAgent:
                     continue
                 self.events.append(run_id, event, session_id=session_id)
                 seen.add(action.name)
+                if event.local_result is not None and event.local_result.result.truncated:
+                    truncated_results = True
                 observations.append(observe(event, disclosure, evidence))
         except asyncio.CancelledError:
             self.record_stop(
