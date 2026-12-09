@@ -14,7 +14,7 @@ $run = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/investigati
 $run.events | ConvertTo-Json -Depth 15
 ```
 
-The request waits for the bounded run. A `201` means a record was created; inspect its status and final event to see whether it answered, declined, asked for clarification, or failed. Reload the record at `GET /api/investigations/{id}` with the same upload cookie. The final event's evidence IDs refer to earlier SQL results in that record. They link the answer to executed observations; they do not independently certify the model's wording.
+The request waits for the bounded run. A `201` means a record was created; inspect its status and final event to see whether it answered, declined, asked for clarification, or failed. Reload the record at `GET /api/investigations/{id}` with the same upload cookie. Completed answers are [rendered from cited result cells](grounded-findings.md).
 
 Sharing consent permits the provider to receive the question, safe column names and type/count summaries, and small, complete query aggregates. For private uploads, only scalar `COUNT`, `SUM`, and `AVG` projections may be shared. Even a scalar aggregate can reveal information about a small group. Group labels are shared only for the verified public sales and ticket fixtures. Full query rows remain in the local, owner-scoped event log and are removed when the upload is deleted. This API is local development only.
 

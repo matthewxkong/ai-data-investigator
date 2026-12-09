@@ -1,4 +1,4 @@
-> Current: [W14 clarification and query recovery](progress/w14.md). W15 numeric grounding is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
+> Current: [W15 grounded findings](progress/w15.md). W16 follow-up context is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 
