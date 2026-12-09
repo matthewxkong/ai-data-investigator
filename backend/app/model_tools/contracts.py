@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -54,8 +55,19 @@ class Refusal(Contract):
     reason: Literal["outside_scope", "provider_declined"]
 
 
+class FindingReference(Contract):
+    result_id: UUID
+    row: Annotated[int, Field(ge=0, le=49)] | None
+    column: Annotated[int, Field(ge=0, le=11)] | None
+
+
+class FindingDraft(Contract):
+    kind: Literal["findings"] = "findings"
+    references: tuple[FindingReference, ...] = Field(min_length=1, max_length=12)
+
+
 Terminal = ModelAnswer | Clarification | Refusal
-Action = ToolCall | Terminal
+Action = ToolCall | Terminal | FindingDraft
 
 
 class ModelTurn(Contract):
@@ -71,6 +83,7 @@ class ModelInput(Contract):
         default=(), max_length=8
     )
     allowed_tools: tuple[ToolName, ...] | None = Field(default=None, exclude=True)
+    allow_findings: bool = Field(default=False, exclude=True)
     metric_context: Annotated[str, Field(max_length=1024)] = Field(
         default="", exclude_if=lambda value: not value
     )
@@ -79,7 +92,9 @@ class ModelInput(Contract):
     )
 
 
-def openai_tools(allowed: tuple[ToolName, ...] | None = None) -> list[dict[str, object]]:
+def openai_tools(
+    allowed: tuple[ToolName, ...] | None = None, *, allow_findings: bool = False
+) -> list[dict[str, object]]:
     specs: list[dict[str, object]] = [
         {
             "type": "function",
@@ -117,5 +132,37 @@ def openai_tools(allowed: tuple[ToolName, ...] | None = None) -> list[dict[str, 
                 ),
                 ("decline", "End a request outside the data analysis scope.", {}),
             )
+        )
+    if allow_findings:
+        specs.append(
+            {
+                "type": "function",
+                "name": "report_findings",
+                "description": (
+                    "Select evidence cells to answer the question. Use zero-based row and column "
+                    "indexes. For an empty result, set both indexes to null. Do not supply values."
+                ),
+                "strict": True,
+                "parameters": {
+                    "type": "object",
+                    "required": ["references"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "references": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "result_id": {"type": "string"},
+                                    "row": {"type": ["integer", "null"]},
+                                    "column": {"type": ["integer", "null"]},
+                                },
+                                "required": ["result_id", "row", "column"],
+                                "additionalProperties": False,
+                            },
+                        }
+                    },
+                },
+            }
         )
     return specs
