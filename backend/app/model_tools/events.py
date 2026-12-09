@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, Field, StringConstraints, TypeAdapter
 
 from app.model_tools.contracts import Clarification, Contract, Terminal, ToolName
+from app.model_tools.grounding import GroundedReport
 from app.model_tools.tools import ProfileSummary, QueryHandle, SavedResult, SchemaSummary
 from app.models import InvestigationStatus
 
@@ -30,6 +31,7 @@ class Finished(Contract):
     kind: Literal["finished"] = "finished"
     outcome: Annotated[Terminal, Field(discriminator="kind")]
     evidence: tuple[UUID, ...] = Field(default=(), max_length=8)
+    report: GroundedReport | None = None
 
 
 class Stopped(Contract):
