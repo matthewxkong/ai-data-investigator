@@ -8,8 +8,14 @@ from app.errors import ApiError
 from app.ingestion.routes import SESSION_ERRORS, resolve_owner
 from app.model_tools.contracts import Contract
 from app.model_tools.disclosure import AggregateDisclosure
-from app.model_tools.events import AwaitingClarification, ClarificationText, RecordedEvent
+from app.model_tools.events import (
+    AwaitingClarification,
+    ClarificationText,
+    RecordedEvent,
+    ToolSucceeded,
+)
 from app.models import InvestigationStatus, Question
+from app.query_worker import ExecutionReceipt
 from app.repositories import MetadataNotFoundError
 from app.services import Services
 
@@ -31,6 +37,18 @@ class InvestigationResponse(Contract):
 
 class ClarificationReply(Contract):
     answer: ClarificationText
+
+
+class EvidencePreview(Contract):
+    result_id: UUID
+    dataset_version: UUID
+    proposed_sql: str
+    execution: ExecutionReceipt | None
+    columns: list[str]
+    rows: list[list[str | int | float | bool | None]]
+    returned_rows: int
+    result_truncated: bool
+    preview_truncated: bool
 
 
 async def read_body(request: Request) -> bytearray:
@@ -123,6 +141,33 @@ def get_investigation(run_id: UUID, request: Request, response: Response) -> Inv
     result = read_owned(services, run_id, grant.owner_id)
     response.headers["Cache-Control"] = "no-store"
     return result
+
+
+@router.get("/{run_id}/evidence/{result_id}", responses=SESSION_ERRORS)
+def get_evidence(
+    run_id: UUID, result_id: UUID, request: Request, response: Response
+) -> EvidencePreview:
+    services, grant = resolve_owner(request)
+    _, records = services.events.snapshot(run_id, session_id=grant.owner_id)
+    for record in records:
+        event = record.event
+        if not isinstance(event, ToolSucceeded) or event.local_result is None:
+            continue
+        saved = event.local_result
+        if saved.handle.result_id == result_id:
+            response.headers["Cache-Control"] = "no-store"
+            return EvidencePreview(
+                result_id=result_id,
+                dataset_version=saved.handle.dataset_version,
+                proposed_sql=saved.sql,
+                execution=saved.result.execution,
+                columns=saved.result.columns,
+                rows=saved.result.rows[:10],
+                returned_rows=len(saved.result.rows),
+                result_truncated=saved.result.truncated,
+                preview_truncated=len(saved.result.rows) > 10,
+            )
+    raise ApiError(404, "not_found", "Query result not found.")
 
 
 @router.post(
