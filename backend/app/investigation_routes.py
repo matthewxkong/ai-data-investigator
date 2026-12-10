@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, StrictBool
 
+from app.charts import ChartOutput, select_chart
 from app.errors import ApiError
 from app.ingestion.models import ImportedDataset
 from app.ingestion.routes import SESSION_ERRORS, resolve_owner
@@ -13,11 +14,14 @@ from app.model_tools.disclosure import AggregateDisclosure
 from app.model_tools.events import (
     AwaitingClarification,
     ClarificationText,
+    Finished,
     RecordedEvent,
     Started,
     ToolSucceeded,
 )
 from app.model_tools.followups import FollowUp
+from app.model_tools.grounding import Unit
+from app.model_tools.tools import SavedResult
 from app.models import InvestigationStatus, Question
 from app.query_worker import ExecutionReceipt
 from app.repositories import MetadataNotFoundError
@@ -269,25 +273,50 @@ def get_evidence(
 ) -> EvidencePreview:
     services, grant = resolve_owner(request)
     _, records = services.events.snapshot(run_id, session_id=grant.owner_id)
+    saved = owned_result(records, result_id)
+    response.headers["Cache-Control"] = "no-store"
+    return EvidencePreview(
+        result_id=result_id,
+        dataset_version=saved.handle.dataset_version,
+        proposed_sql=saved.sql,
+        execution=saved.result.execution,
+        columns=saved.result.columns,
+        rows=saved.result.rows[:10],
+        returned_rows=len(saved.result.rows),
+        result_truncated=saved.result.truncated,
+        preview_truncated=len(saved.result.rows) > 10,
+    )
+
+
+def owned_result(records: list[RecordedEvent], result_id: UUID) -> SavedResult:
     for record in records:
         event = record.event
         if not isinstance(event, ToolSucceeded) or event.local_result is None:
             continue
         saved = event.local_result
         if saved.handle.result_id == result_id:
-            response.headers["Cache-Control"] = "no-store"
-            return EvidencePreview(
-                result_id=result_id,
-                dataset_version=saved.handle.dataset_version,
-                proposed_sql=saved.sql,
-                execution=saved.result.execution,
-                columns=saved.result.columns,
-                rows=saved.result.rows[:10],
-                returned_rows=len(saved.result.rows),
-                result_truncated=saved.result.truncated,
-                preview_truncated=len(saved.result.rows) > 10,
-            )
+            return saved
     raise ApiError(404, "not_found", "Query result not found.")
+
+
+@router.get("/{run_id}/evidence/{result_id}/chart", responses=SESSION_ERRORS)
+def get_chart(run_id: UUID, result_id: UUID, request: Request, response: Response) -> ChartOutput:
+    services, grant = resolve_owner(request)
+    _, records = services.events.snapshot(run_id, session_id=grant.owner_id)
+    saved = owned_result(records, result_id)
+    units: dict[int, Unit] = {}
+    final = records[-1].event
+    if isinstance(final, Finished) and final.report is not None:
+        for finding in final.report.findings:
+            if (
+                finding.result_id == result_id
+                and finding.dataset_version == saved.handle.dataset_version
+                and finding.column is not None
+                and finding.unit is not None
+            ):
+                units[finding.column] = finding.unit
+    response.headers["Cache-Control"] = "no-store"
+    return select_chart(saved, units)
 
 
 @router.post(
