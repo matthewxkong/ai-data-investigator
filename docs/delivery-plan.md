@@ -426,14 +426,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Persist conversation turns by investigation.
-- [ ] Track explicit filters measures and date range.
-- [ ] Resolve simple follow-ups from stored context.
-- [ ] Invalidate context when dataset version changes.
-- [ ] Bound stored context and summarize validated facts.
-- [ ] Add investigation list and detail endpoints.
-- [ ] Check follow-up accuracy and cross-session isolation.
-- [ ] Document conversation behavior and merge P08.
+- [x] Persist linked investigation turns.
+- [x] Track explicit filters, measures, and date bounds.
+- [x] Resolve simple follow-ups from stored context.
+- [x] Invalidate context when dataset version changes.
+- [x] Bound stored context and summarize validated facts.
+- [x] Add paginated history and conversation fields on investigation details.
+- [x] Check follow-up accuracy and cross-session isolation.
+- [x] Document [conversation behavior](live-investigation.md#ask-a-follow-up).
+- [ ] Merge P08 after owner review.
 
 ### W17 / D25 - Thursday, December 03, 2026
 

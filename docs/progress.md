@@ -1,4 +1,4 @@
-> Current: [W15 grounded findings](progress/w15.md). W16 follow-up context is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
+> Current: [W16 scoped follow-ups](progress/w16.md). W17 chart output is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 
