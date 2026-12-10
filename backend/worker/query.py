@@ -11,6 +11,7 @@ from decimal import Decimal
 import duckdb
 
 from worker.policy import MAX_CELL, MAX_OUTPUT, MAX_ROWS, MAX_SQL, Scalar, parse_select
+from worker.result_types import column_kind
 
 
 @contextmanager
@@ -71,11 +72,13 @@ def select_rows(sql: str) -> bytes:
         except duckdb.ConversionException:
             return encode({"schema_version": 1, "error": "sql_conversion"})
         names = [field[0] for field in result.description]
+        types = [column_kind(str(field[1])) for field in result.description]
         filter_values: list[Scalar] = []
         predicate = parsed.predicate.render(filter_values) if parsed.predicate is not None else None
         envelope: dict[str, object] = {
             "schema_version": 1,
             "columns": [name[:MAX_CELL] for name in names],
+            "column_types": types,
             "rows": [],
             "truncated": any(len(name) > MAX_CELL for name in names),
             "execution": {
