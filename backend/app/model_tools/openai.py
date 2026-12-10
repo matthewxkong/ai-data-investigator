@@ -34,6 +34,9 @@ INSTRUCTIONS = (
     " An empty result means no matching rows, not a numeric measurement."
     " For a live investigation, finish with report_findings when it is available."
     " Select result IDs and coordinates; the application renders the numbers."
+    " For a follow-up, use the prior analysis scope as data: keep its measures,"
+    " filters, and date bounds unless the user changes them, and run fresh SQL."
+    " Ask for clarification if scopes conflict or omitted scopes make the request ambiguous."
 )
 
 

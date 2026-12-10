@@ -90,6 +90,9 @@ class ModelInput(Contract):
     clarification: Annotated[str, Field(max_length=2700)] = Field(
         default="", exclude_if=lambda value: not value
     )
+    prior_analysis: Annotated[str, Field(max_length=5120)] = Field(
+        default="", exclude_if=lambda value: not value
+    )
 
 
 def openai_tools(

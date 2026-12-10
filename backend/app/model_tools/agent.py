@@ -29,6 +29,7 @@ from app.model_tools.events import (
     ToolStarted,
     ToolSucceeded,
 )
+from app.model_tools.followups import FollowUp
 from app.model_tools.grounding import EligibleEvidence, eligible, ground
 from app.model_tools.providers import ModelSession
 from app.model_tools.tools import AnalyticalTools, QueryHandle
@@ -86,6 +87,7 @@ def context(
     metrics: str = "",
     clarification: str = "",
     findings: dict[str, EligibleEvidence] | None = None,
+    prior_analysis: str = "",
 ) -> ModelInput:
     retained = list(observations)
     while True:
@@ -95,6 +97,7 @@ def context(
             allowed_tools=allowed,
             metric_context=metrics,
             clarification=clarification,
+            prior_analysis=prior_analysis,
             allow_findings=findings is not None and any(item in findings for item in retained),
         )
         if not retained or len(request.model_dump_json().encode("utf-8")) <= MAX_CONTEXT_BYTES:
@@ -149,13 +152,16 @@ class InvestigationAgent:
         model: ModelSession,
         disclosure: AggregateDisclosure | None = None,
         model_name: str | None = None,
+        follow_up: FollowUp | None = None,
     ) -> TerminalEvent:
         run = self.events.start(
             run_id,
             session_id=session_id,
-            start_event=Started(model_name=model_name, aggregate_sharing=disclosure is not None),
+            start_event=Started(
+                model_name=model_name, aggregate_sharing=disclosure is not None, follow_up=follow_up
+            ),
         )
-        return await self.advance(run, model, disclosure)
+        return await self.advance(run, model, disclosure, follow_up=follow_up)
 
     async def resume(
         self,
@@ -177,7 +183,11 @@ class InvestigationAgent:
         model.remaining_tokens = min(model.remaining_tokens, pending.remaining_tokens)
         model.deadline = min(model.deadline, time.monotonic() + pending.remaining_seconds)
         reply = f"Clarification asked: {pending.prompt.question}\nUser reply: {answer}"
-        return await self.advance(run, model, disclosure, records=records, clarification=reply)
+        origin = records[0].event
+        follow_up = origin.follow_up if isinstance(origin, Started) else None
+        return await self.advance(
+            run, model, disclosure, records=records, clarification=reply, follow_up=follow_up
+        )
 
     async def advance(
         self,
@@ -187,6 +197,7 @@ class InvestigationAgent:
         *,
         records: list[RecordedEvent] | None = None,
         clarification: str = "",
+        follow_up: FollowUp | None = None,
     ) -> TerminalEvent:
         run_id, session_id = run.id, run.session_id
         try:
@@ -210,6 +221,7 @@ class InvestigationAgent:
                     repairs = previous.retry_number
                     observations.append(repair_observation(previous))
             metrics = disclosure.metric_context if disclosure is not None else ""
+            scope = follow_up.analysis.model_dump_json() if follow_up is not None else ""
             pending = (
                 ambiguity(run.question) if disclosure is not None and not clarification else None
             )
@@ -222,6 +234,7 @@ class InvestigationAgent:
                     metrics,
                     clarification,
                     evidence if disclosure is not None else None,
+                    scope,
                 )
                 action: Action
                 if pending is not None:
@@ -310,6 +323,13 @@ class InvestigationAgent:
                         ) from None
                     observations.append(repair_observation(failure))
                     continue
+                if (
+                    follow_up is not None
+                    and event.output.dataset_version != follow_up.dataset_version
+                ):
+                    raise ApiError(
+                        409, "dataset_version_changed", "Start a new investigation on this version."
+                    )
                 self.events.append(run_id, event, session_id=session_id)
                 seen.add(action.name)
                 if event.local_result is not None and event.local_result.result.truncated:
