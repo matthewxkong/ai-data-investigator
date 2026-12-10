@@ -1,19 +1,46 @@
 import json
 import os
 from typing import cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch, mark
 
 from app.config import Settings
 from app.main import create_app
-from app.model_tools.contracts import Clarification, ModelAnswer, ModelInput, ModelTurn, ToolCall
+from app.model_tools.contracts import (
+    Clarification,
+    FindingDraft,
+    FindingReference,
+    ModelAnswer,
+    ModelInput,
+    ModelTurn,
+    ToolCall,
+)
 from app.model_tools.providers import Limits, ModelSession, ScriptedProvider
 from app.query_worker import SelectResult
 from app.services import Services
 
 DOCKER_ENABLED = os.environ.get("ADI_TEST_QUERY_WORKER") == "1"
+
+
+def select_finding(request: ModelInput, *, empty: bool = False) -> ModelTurn:
+    assert request.allow_findings
+    observation = request.observations[-1]
+    body = json.loads(observation[observation.index("{") :])
+    handle = body if empty else body["handle"]
+    return ModelTurn(
+        action=FindingDraft(
+            references=(
+                FindingReference(
+                    result_id=UUID(handle["result_id"]),
+                    row=None if empty else 0,
+                    column=None if empty else 0,
+                ),
+            )
+        ),
+        output_tokens=10,
+    )
 
 
 def upload(client: TestClient) -> str:
@@ -48,9 +75,11 @@ def test_live_route_requires_consent_and_config_and_checks_ownership(settings: S
         assert response.status_code == 413
 
 
+@mark.parametrize("mode", ["valid", "invented_text", "invented_reference"])
 def test_live_route_returns_a_cited_answer_with_owned_local_evidence(
     settings: Settings,
     monkeypatch: MonkeyPatch,
+    mode: str,
 ) -> None:
     class Provider:
         async def next_turn(self, request: ModelInput, *, max_output_tokens: int) -> ModelTurn:
@@ -64,7 +93,16 @@ def test_live_route_returns_a_cited_answer_with_owned_local_evidence(
                 )
                 return ModelTurn(action=action, output_tokens=10)
             assert '"rows":[[2]]' in request.observations[-1]
-            return ModelTurn(action=ModelAnswer(text="There are two rows."), output_tokens=10)
+            if mode == "invented_text":
+                return ModelTurn(action=ModelAnswer(text="There are 98765 rows."), output_tokens=10)
+            if mode == "invented_reference":
+                return ModelTurn(
+                    action=FindingDraft(
+                        references=(FindingReference(result_id=uuid4(), row=0, column=0),)
+                    ),
+                    output_tokens=10,
+                )
+            return select_finding(request)
 
     monkeypatch.setattr(Services, "model_session", lambda self: ModelSession(Provider(), Limits()))
     app = create_app(settings.model_copy(update={"model_name": "fixture-model"}))
@@ -89,18 +127,43 @@ def test_live_route_returns_a_cited_answer_with_owned_local_evidence(
         )
         assert response.status_code == 201, response.text
         payload = response.json()
+        if mode != "valid":
+            assert payload["status"] == "failed"
+            expected = "invalid_evidence" if mode == "invented_reference" else "evidence_required"
+            assert payload["events"][-1]["event"]["code"] == expected
+            assert "98765" not in response.text
+            return
         assert payload["status"] == "completed"
         assert payload["events"][0]["event"]["model_name"] == "fixture-model"
         saved = payload["events"][-2]["event"]["local_result"]
         assert saved["result"]["rows"] == [[2]]
         assert payload["events"][-1]["event"]["evidence"] == [saved["handle"]["result_id"]]
-        assert payload["events"][-1]["event"]["outcome"]["text"] == "There are two rows."
+        terminal = payload["events"][-1]["event"]
+        assert "Verified value: 2 rows." in terminal["outcome"]["text"]
+        assert terminal["report"]["findings"][0]["value"] == "2"
+        assert (
+            terminal["report"]["findings"][0]["dataset_version"]
+            == saved["handle"]["dataset_version"]
+        )
         location = response.headers["location"]
         assert response.headers["cache-control"] == "no-store"
         assert owner.get(location).json() == payload
         assert other.get(location).status_code == 404
+        evidence_path = f"{location}/evidence/{saved['handle']['result_id']}"
+        preview = owner.get(evidence_path)
+        assert preview.status_code == 200
+        assert preview.json()["rows"] == [[2]] and not preview.json()["preview_truncated"]
+        assert preview.headers["cache-control"] == "no-store"
+        if DOCKER_ENABLED:
+            assert (
+                preview.json()["execution"]["statement"]
+                == 'SELECT COUNT(*) AS "total" FROM "data" LIMIT 51'
+            )
+        assert other.get(evidence_path).status_code == 404
+        assert owner.get(f"{location}/evidence/{uuid4()}").status_code == 404
         assert owner.delete(f"/api/datasets/{dataset}").status_code == 204
         assert owner.get(location).status_code == 404
+        assert owner.get(evidence_path).status_code == 404
 
 
 def sql_turn(sql: str) -> ModelTurn:
@@ -117,6 +180,8 @@ def test_ambiguous_date_pauses_before_model_call_and_resumes_once(
     class Provider(ScriptedProvider):
         async def next_turn(self, request: ModelInput, *, max_output_tokens: int) -> ModelTurn:
             inputs.append(request)
+            if request.allow_findings:
+                return select_finding(request)
             return await super().next_turn(request, max_output_tokens=max_output_tokens)
 
     def model_session(self: Services) -> ModelSession:
@@ -127,7 +192,6 @@ def test_ambiguous_date_pauses_before_model_call_and_resumes_once(
                         action=ToolCall(name="inspect_schema", arguments="{}"), output_tokens=10
                     ),
                     sql_turn("SELECT COUNT(*) FROM data"),
-                    ModelTurn(action=ModelAnswer(text="There are two rows."), output_tokens=10),
                 ]
             ),
             Limits(),
@@ -179,17 +243,23 @@ def test_query_repairs_are_bounded_and_explain_failures(
     first = sql_turn("SELECT COUNT(missing) FROM data")
     second = sql_turn("SELECT COUNT(also_missing) FROM data")
     third = sql_turn("SELECT COUNT(third_missing) FROM data")
-    answer = ModelTurn(action=ModelAnswer(text="There are no matching rows."), output_tokens=10)
     scripts = {
-        "recover": [schema, first, sql_turn("SELECT name FROM data WHERE name = 'absent'"), answer],
-        "limit": [schema, first, second, third, answer],
-        "repeated": [schema, first, sql_turn("select  count(MISSING) from data;"), answer],
-        "denied": [schema, sql_turn("DELETE FROM data"), answer],
+        "recover": [schema, first, sql_turn("SELECT name FROM data WHERE name = 'absent'")],
+        "limit": [schema, first, second, third],
+        "repeated": [schema, first, sql_turn("select  count(MISSING) from data;")],
+        "denied": [schema, sql_turn("DELETE FROM data")],
     }
+
+    class Provider(ScriptedProvider):
+        async def next_turn(self, request: ModelInput, *, max_output_tokens: int) -> ModelTurn:
+            if request.allow_findings:
+                return select_finding(request, empty=True)
+            return await super().next_turn(request, max_output_tokens=max_output_tokens)
+
     monkeypatch.setattr(
         Services,
         "model_session",
-        lambda self: ModelSession(ScriptedProvider(scripts[mode]), Limits()),
+        lambda self: ModelSession(Provider(scripts[mode]), Limits()),
     )
     app = create_app(settings)
     services = cast(Services, app.state.services)

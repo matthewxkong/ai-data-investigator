@@ -7,8 +7,9 @@ from app.model_tools.contracts import Contract
 from app.model_tools.tools import QueryHandle, SavedResult
 from worker.policy import PolicyDenied, parse_select
 
+SALES_FIXTURE = "e4beb10ca4c8156a661804aa9bf6eac588a0fc7e51e3248a0ff3cff5f8b1c0fb"
 FIXTURE_METRICS = {
-    "e4beb10ca4c8156a661804aa9bf6eac588a0fc7e51e3248a0ff3cff5f8b1c0fb": (
+    SALES_FIXTURE: (
         "Synthetic sales. Each row is an order. Revenue in USD is quantity times unit_price; "
         "cast quantity to BIGINT and unit_price to DECIMAL(18,2). Region is a public fixture label."
     ),

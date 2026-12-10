@@ -14,7 +14,7 @@ $run = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/investigati
 $run.events | ConvertTo-Json -Depth 15
 ```
 
-The request waits for the bounded run. A `201` means a record was created; inspect its status and final event to see whether it answered, declined, asked for clarification, or failed. Reload the record at `GET /api/investigations/{id}` with the same upload cookie. The final event's evidence IDs refer to earlier SQL results in that record. They link the answer to executed observations; they do not independently certify the model's wording.
+The request waits for the bounded run. A `201` means a record was created; inspect its status and final event to see whether it answered, declined, asked for clarification, or failed. Reload the record at `GET /api/investigations/{id}` with the same upload cookie. Completed answers are [rendered from cited result cells](grounded-findings.md).
 
 Sharing consent permits the provider to receive the question, safe column names and type/count summaries, and small, complete query aggregates. For private uploads, only scalar `COUNT`, `SUM`, and `AVG` projections may be shared. Even a scalar aggregate can reveal information about a small group. Group labels are shared only for the verified public sales and ticket fixtures. Full query rows remain in the local, owner-scoped event log and are removed when the upload is deleted. This API is local development only.
 
@@ -32,3 +32,13 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/investigations/$(
 The reply and prompt are included in the consented model context. The same run ID, evidence, and remaining steps, output tokens, and active time carry forward. Time spent waiting for the reply does not count against active time. A second reply returns `409`.
 
 If SQL uses an unknown column, incompatible function argument, or invalid conversion, the agent can request up to two revised queries within the same budget. Each failure is logged with a stable code and the model receives a fixed hint. An unchanged query, policy denial, worker outage, cancellation, or exhausted budget stops the run. A complete query with no matching rows can be cited as empty evidence.
+
+## Ask a follow-up
+
+After a grounded answer such as “Total units in West during March,” send `{"question":"What about East?","share_with_model":true}` to `POST /api/investigations/{id}/follow-ups` with the same upload cookie. The response is a new investigation with its own events and evidence. The parent supplies the dataset; the request cannot substitute another dataset or version. A failed, paused, or ungrounded investigation cannot start a follow-up.
+
+The child receives a snapshot of the selected parent's cited measures, grouping columns, exact filter expressions and bound values, and simple ISO date bounds. It may also receive up to six validated scalar facts, each linked to its scope. A provider can use the prior context to preserve the measure and time filter and change the region. It must run fresh SQL; a parent evidence ID cannot support a child finding. The prior context excludes previous prose, raw rows, and grouped result labels. Consent is required again because prior filter values and facts may be sent to the provider. More complex Boolean date filters remain intact in the filter expression.
+
+Context is limited to three query scopes and 5 KiB, and oversized scopes are omitted as a whole and flagged. Each branch can be at most eight turns deep. A dataset version change invalidates prior context; start a new investigation to use the new version.
+
+Use `GET /api/investigations?dataset_id={id}&limit=20&offset=0` for recent history. The optional dataset filter narrows the list to one owned upload. The response reports `next_offset` when another page is available. List and detail records expose `parent_id`, `root_id`, and `turn`. Details retain the full local event log; deleting the upload removes its whole history.

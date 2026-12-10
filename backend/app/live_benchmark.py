@@ -59,13 +59,31 @@ def assess(case: ReferenceCase, investigation: InvestigationResponse) -> dict[st
         if saved.handle.result_id not in terminal.evidence:
             continue
         actual = Counter(tuple(normalized(value) for value in row) for row in saved.result.rows)
-        matched = matched or (not saved.result.truncated and actual == expected)
+        reported = (
+            {
+                (finding.row, finding.column)
+                for finding in terminal.report.findings
+                if finding.result_id == saved.handle.result_id
+            }
+            if terminal.report
+            else set()
+        )
+        numeric_cells = {
+            (row_index, column_index)
+            for row_index, row in enumerate(saved.result.rows)
+            for column_index, value in enumerate(row)
+            if isinstance(normalized(value), Decimal)
+        }
+        matched = matched or (
+            not saved.result.truncated and actual == expected and numeric_cells <= reported
+        )
         results.append(saved.model_dump(mode="json"))
     return {
         "case": case.id,
         "evidence_matches": matched,
         "status": "answered",
         "answer_for_manual_review": terminal.outcome.text,
+        "findings": terminal.report.model_dump(mode="json") if terminal.report else None,
         "expected_rows": case.expected_rows,
         "evidence": results,
     }

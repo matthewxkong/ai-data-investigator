@@ -409,14 +409,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Define structured findings and evidence schema.
-- [ ] Bind findings to result identifiers.
-- [ ] Render numeric values from result fields.
-- [ ] Include filters units and dataset version.
-- [ ] Expose exact SQL and result previews.
-- [ ] Flag truncation and unsupported causal explanations.
-- [ ] Check invented numbers and missing evidence references.
-- [ ] Document how readers can verify a finding.
+- [x] Define structured findings and evidence schema.
+- [x] Bind findings to result identifiers and cell coordinates.
+- [x] Render numeric values from result fields.
+- [x] Include filter scope, known units, and dataset version.
+- [x] Expose executed SQL, parameters, and result previews.
+- [x] Flag truncation and unsupported causal explanations.
+- [x] Check invented numbers and missing evidence references.
+- [x] Document [how to verify a finding](grounded-findings.md).
 
 ### W16 / D24 - Wednesday, December 02, 2026
 
@@ -426,14 +426,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Persist conversation turns by investigation.
-- [ ] Track explicit filters measures and date range.
-- [ ] Resolve simple follow-ups from stored context.
-- [ ] Invalidate context when dataset version changes.
-- [ ] Bound stored context and summarize validated facts.
-- [ ] Add investigation list and detail endpoints.
-- [ ] Check follow-up accuracy and cross-session isolation.
-- [ ] Document conversation behavior and merge P08.
+- [x] Persist linked investigation turns.
+- [x] Track explicit filters, measures, and date bounds.
+- [x] Resolve simple follow-ups from stored context.
+- [x] Invalidate context when dataset version changes.
+- [x] Bound stored context and summarize validated facts.
+- [x] Add paginated history and conversation fields on investigation details.
+- [x] Check follow-up accuracy and cross-session isolation.
+- [x] Document [conversation behavior](live-investigation.md#ask-a-follow-up).
+- [ ] Merge P08 after owner review.
 
 ### W17 / D25 - Thursday, December 03, 2026
 

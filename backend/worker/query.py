@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import duckdb
 
-from worker.policy import MAX_CELL, MAX_OUTPUT, MAX_ROWS, MAX_SQL, parse_select
+from worker.policy import MAX_CELL, MAX_OUTPUT, MAX_ROWS, MAX_SQL, Scalar, parse_select
 
 
 @contextmanager
@@ -62,7 +62,8 @@ def select_rows(sql: str) -> bytes:
         columns = {
             field[0] for field in connection.execute("SELECT * FROM data LIMIT 0").description
         }
-        statement, parameters = parse_select(sql, columns).compile()
+        parsed = parse_select(sql, columns)
+        statement, parameters = parsed.compile()
         try:
             result = connection.execute(statement, parameters)
         except duckdb.BinderException:
@@ -70,11 +71,20 @@ def select_rows(sql: str) -> bytes:
         except duckdb.ConversionException:
             return encode({"schema_version": 1, "error": "sql_conversion"})
         names = [field[0] for field in result.description]
+        filter_values: list[Scalar] = []
+        predicate = parsed.predicate.render(filter_values) if parsed.predicate is not None else None
         envelope: dict[str, object] = {
             "schema_version": 1,
             "columns": [name[:MAX_CELL] for name in names],
             "rows": [],
             "truncated": any(len(name) > MAX_CELL for name in names),
+            "execution": {
+                "statement": statement,
+                "parameters": parameters,
+                "where": predicate,
+                "where_parameter_count": len(filter_values),
+                "requested_limit": parsed.limit,
+            },
         }
         rows: list[list[object]] = []
         size = len(encode(envelope)) + 8

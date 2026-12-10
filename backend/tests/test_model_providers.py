@@ -7,7 +7,14 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.errors import ApiError
-from app.model_tools.contracts import Clarification, ModelAnswer, ModelInput, ModelTurn, ToolCall
+from app.model_tools.contracts import (
+    Clarification,
+    FindingDraft,
+    ModelAnswer,
+    ModelInput,
+    ModelTurn,
+    ToolCall,
+)
 from app.model_tools.openai import ENDPOINT, OpenAIProvider, configured_provider
 from app.model_tools.providers import Limits, ModelSession, ScriptedProvider
 
@@ -160,3 +167,44 @@ def test_responses_adapter_advertises_only_current_tools_and_decodes_clarificati
         )
     )
     assert turn.action == Clarification(question="Do you mean gross or net?")
+
+
+def test_responses_adapter_requests_references_without_numeric_values() -> None:
+    result_id = "e3c2d149-2090-4cce-b2e8-75f22fcc2177"
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        payload = json.loads(request.content)
+        tool = next(item for item in payload["tools"] if item["name"] == "report_findings")
+        item = tool["parameters"]["properties"]["references"]["items"]
+        assert set(item["required"]) == {"row", "column", "result_id"}
+        assert tool["strict"] and item["additionalProperties"] is False
+        return httpx2.Response(
+            200,
+            json={
+                "status": "completed",
+                "usage": {"output_tokens": 20},
+                "output": [
+                    {
+                        "type": "function_call",
+                        "name": "report_findings",
+                        "arguments": json.dumps(
+                            {
+                                "references": [{"result_id": result_id, "row": 0, "column": 0}],
+                            }
+                        ),
+                    }
+                ],
+            },
+        )
+
+    provider = OpenAIProvider(
+        SecretStr("synthetic-key"), "fixture-model", transport=httpx2.MockTransport(handler)
+    )
+    turn = asyncio.run(
+        provider.next_turn(
+            ModelInput(question="Count orders.", allowed_tools=("run_sql",), allow_findings=True),
+            max_output_tokens=128,
+        )
+    )
+    assert isinstance(turn.action, FindingDraft)
+    assert str(turn.action.references[0].result_id) == result_id

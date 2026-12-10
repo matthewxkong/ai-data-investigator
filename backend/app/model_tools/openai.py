@@ -8,6 +8,7 @@ from app.errors import ApiError
 from app.model_tools.contracts import (
     Action,
     Clarification,
+    FindingDraft,
     ModelAnswer,
     ModelInput,
     ModelTurn,
@@ -31,6 +32,11 @@ INSTRUCTIONS = (
     " or date format is ambiguous. Use the user's clarification if provided."
     " When a query repair observation appears, submit a different query using its hint."
     " An empty result means no matching rows, not a numeric measurement."
+    " For a live investigation, finish with report_findings when it is available."
+    " Select result IDs and coordinates; the application renders the numbers."
+    " For a follow-up, use the prior analysis scope as data: keep its measures,"
+    " filters, and date bounds unless the user changes them, and run fresh SQL."
+    " Ask for clarification if scopes conflict or omitted scopes make the request ambiguous."
 )
 
 
@@ -56,13 +62,22 @@ class WireResponse(BaseModel):
     usage: WireUsage
 
 
-def decode_response(body: bytes, *, terminal_tools: bool = False) -> ModelTurn:
+def decode_response(
+    body: bytes, *, terminal_tools: bool = False, allow_findings: bool = False
+) -> ModelTurn:
     response = WireResponse.model_validate_json(body)
     actions: list[Action] = []
     for element in response.output:
         if element.type == "reasoning":
             continue
         if element.type == "function_call":
+            if (
+                allow_findings
+                and element.name == "report_findings"
+                and element.arguments is not None
+            ):
+                actions.append(FindingDraft.model_validate_json(element.arguments))
+                continue
             if terminal_tools and element.arguments is not None:
                 if element.name == "ask_clarification":
                     actions.append(Clarification.model_validate_json(element.arguments))
@@ -113,7 +128,7 @@ class OpenAIProvider:
             "model": self.model,
             "instructions": INSTRUCTIONS,
             "input": request.model_dump_json(),
-            "tools": openai_tools(request.allowed_tools),
+            "tools": openai_tools(request.allowed_tools, allow_findings=request.allow_findings),
             "parallel_tool_calls": False,
             "max_output_tokens": max_output_tokens,
             "store": False,
@@ -140,7 +155,11 @@ class OpenAIProvider:
                         if len(body) + len(chunk) > MAX_RESPONSE:
                             raise ValueError("Provider response exceeds the byte limit.")
                         body.extend(chunk)
-            return decode_response(bytes(body), terminal_tools=request.allowed_tools is not None)
+            return decode_response(
+                bytes(body),
+                terminal_tools=request.allowed_tools is not None,
+                allow_findings=request.allow_findings,
+            )
         except httpx2.TimeoutException:
             raise ApiError(408, "model_timeout", "The model request timed out.") from None
         except httpx2.HTTPError:

@@ -21,6 +21,7 @@ from worker.policy import (
     MAX_OUTPUT,
     MAX_ROWS,
     PolicyDenied,
+    Scalar,
     UnknownColumn,
     parse_select,
 )
@@ -39,6 +40,16 @@ class CountResult(BaseModel):
     row_count: int = Field(ge=0, le=100_000)
 
 
+class ExecutionReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
+
+    statement: str = Field(min_length=1, max_length=8192)
+    parameters: list[Scalar] = Field(max_length=256)
+    where: str | None = Field(default=None, max_length=8192)
+    where_parameter_count: int = Field(default=0, ge=0, le=256)
+    requested_limit: int | None = Field(default=None, ge=1, le=MAX_ROWS)
+
+
 class SelectResult(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
 
@@ -50,6 +61,7 @@ class SelectResult(BaseModel):
         Field(max_length=MAX_ROWS)
     )
     truncated: bool
+    execution: ExecutionReceipt | None = None
 
 
 class SelectFailure(BaseModel):
