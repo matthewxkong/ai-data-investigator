@@ -11,7 +11,7 @@ from threading import BoundedSemaphore, Thread
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.errors import ApiError
 from app.repositories.datasets import DatasetRepository
@@ -25,6 +25,7 @@ from worker.policy import (
     UnknownColumn,
     parse_select,
 )
+from worker.result_types import ColumnKind
 
 IMAGE = "adi-query-worker:local"
 DATASET_MOUNT = "/input/data.duckdb"
@@ -62,6 +63,13 @@ class SelectResult(BaseModel):
     )
     truncated: bool
     execution: ExecutionReceipt | None = None
+    column_types: list[ColumnKind] | None = Field(default=None, max_length=MAX_COLUMNS)
+
+    @model_validator(mode="after")
+    def valid_width(self) -> "SelectResult":
+        if self.column_types is not None and len(self.column_types) != len(self.columns):
+            raise ValueError("Inconsistent result type width.")
+        return self
 
 
 class SelectFailure(BaseModel):

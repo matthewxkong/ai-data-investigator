@@ -7,3 +7,5 @@ The final event's `report.findings` lists each value, its dataset version, resul
 To verify a finding, use the same upload cookie to fetch `GET /api/investigations/{id}/evidence/{result_id}`. Compare its dataset version and the cited cell with the finding. The response has the model's SQL proposal, the worker's executed parameterized statement, all bound parameters, the `WHERE` expression, and the first ten result rows. The `WHERE` parameters are the last `where_parameter_count` entries. A preview can contain fewer rows than the result; use the full result in the investigation log if the cited row lies outside the preview. Older results remain readable but may lack an execution receipt, since those workers did not record it. Rebuild the worker image before starting new investigations.
 
 This verifies that each reported value came from the selected SQL result. It does not establish that the SQL chose the right metric, filters, or grouping for the question; readers can inspect those details.
+
+Append `/chart` to the evidence URL to get an [owner-scoped chart or table specification](evidence-charts.md) built from the same stored result.

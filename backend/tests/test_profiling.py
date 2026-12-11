@@ -1,6 +1,7 @@
 import csv
 from collections import Counter
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +9,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.fixtures.references import PROJECT_ROOT
 from app.main import create_app
+from app.schema.inspection import read_artifact
+from app.sessions import SESSION_COOKIE
 
 
 def upload(client, content):
@@ -76,6 +79,24 @@ def test_quantiles_missingness_duplicates_and_overrides(settings: Settings):
         assert after["schema_revision"] == 1
         assert after["columns"][0]["numeric"] is None
         assert after["columns"][1]["frequencies"][0]["count"] == 3
+
+
+def test_profile_can_read_an_artifact_already_open_for_schema_inspection(settings: Settings):
+    app = create_app(settings)
+    with TestClient(app) as client:
+        path = upload(client, b"Value,Label\n1,A\n1,A\n2,\n")
+        services = app.state.services
+        session = services.sessions.resolve(client.cookies.get(SESSION_COOKIE))
+        assert session is not None
+        imported = services.datasets.get_import(
+            UUID(path.rsplit("/", 1)[1]), session_id=session.owner_id
+        )
+        assert imported is not None
+        artifact = services.ingestion.artifact_path(imported.metadata) / "data.duckdb"
+        with read_artifact(artifact, imported):
+            response = client.get(path + "/profile")
+        assert response.status_code == 200, response.text
+        assert response.json()["duplicate_row_count"] == 1
 
 
 def test_ownership_guards_and_missing_artifact(settings: Settings):

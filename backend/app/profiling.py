@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.errors import ApiError
 from app.ingestion.models import ImportedDataset
+from app.schema.inspection import read_artifact
 from app.schema.service import SchemaService
 
 
@@ -94,19 +95,7 @@ class Profiler:
             )
             schema = self.schema.response(imported, evidence, stored)
             try:
-                with duckdb.connect(
-                    str(path),
-                    read_only=True,
-                    config={
-                        "threads": "1",
-                        "memory_limit": "128MB",
-                        "enable_external_access": "false",
-                        "lock_configuration": "true",
-                        "autoload_known_extensions": "false",
-                        "autoinstall_known_extensions": "false",
-                        "allow_community_extensions": "false",
-                    },
-                ) as connection:
+                with read_artifact(path, imported) as connection:
                     counts = connection.execute(
                         "SELECT (SELECT COUNT(*) FROM data), "
                         "(SELECT COUNT(*) FROM (SELECT DISTINCT * FROM data))"
@@ -170,7 +159,7 @@ class Profiler:
                         columns=tuple(columns),
                         warnings=("duplicate_rows",) if rows != unique_rows else (),
                     )
-            except (duckdb.Error, OSError, ValueError):
+            except ApiError:
                 raise ApiError(
                     503, "profile_unavailable", "The dataset cannot be profiled."
                 ) from None

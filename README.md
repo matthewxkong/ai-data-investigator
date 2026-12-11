@@ -18,7 +18,7 @@ The first demonstration will answer: **How did monthly revenue change by region?
 
 W07 adds [dataset listing, paginated previews, and deletion](docs/dataset-lifecycle.md). W06 adds [deterministic data profiling](docs/data-profiling.md): exact missing/distinct/duplicate counts, numeric summaries, and bounded category frequencies through `GET /api/datasets/<id>/profile`.
 
-W05 adds full-row semantic schema inspection with evidence, uncertainty warnings, and validated, persistent type overrides. W04 supplies local CSV ingestion, immutable source checksums/versions, and server-issued session ownership. The React frontend reports its API connection; dataset controls, charts, and model-backed investigations are later frontend milestones. No API key is required for the current backend.
+The React workspace displays the latest dataset for the current browser session. It shows source metadata, column types, distinct and missing counts, duplicate rows, and data-quality warnings. The local dataset overview requires no model key.
 
 ## Run locally
 
@@ -43,6 +43,8 @@ npm run dev
 ```
 
 Open <http://127.0.0.1:5173>. The page should report **API connected**. The API health endpoint is <http://127.0.0.1:8000/api/health> and interactive API documentation is at <http://127.0.0.1:8000/docs>.
+
+In a fresh browser session, select **Load sales sample** to import the bundled synthetic CSV. The overview should show 13 rows, 8 columns, 10 missing cells, and 1 duplicate row. Refresh the page to reopen that dataset in the same browser session.
 
 Metadata storage is initialized on application startup. Readiness at <http://127.0.0.1:8000/api/ready> should return `{"status":"ready","metadata_schema_version":5}`. Liveness reports that the process responds; readiness checks only the metadata foundation, not a model provider or analytical worker.
 
@@ -95,7 +97,7 @@ See [the API contract](docs/api.md) for endpoints, response examples, and error 
 
 If the API is unavailable, the page shows a retry control. Start the backend and retry. If port 8000 is occupied, use a different backend port and set `API_PROXY_TARGET` in `frontend/.env` to that address, then restart Vite. Copy `frontend/.env.example` to `frontend/.env` as a starting point. The frontend uses relative `/api` requests and Vite proxies those requests during development. A production deployment will need its own `/api` reverse-proxy routing; `vite preview` alone does not provide the backend.
 
-Both development servers bind to loopback. The project uses local system fonts and requires no third-party font or asset requests. The only runtime request from the frontend skeleton is the API health probe.
+Both development servers bind to loopback. The project uses local system fonts and requires no third-party font or asset requests. The browser uses the same local API for connection status, the session's dataset list, schema inspection, and profiling.
 
 ## Checks
 
@@ -113,6 +115,7 @@ From `frontend`:
 ```sh
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 

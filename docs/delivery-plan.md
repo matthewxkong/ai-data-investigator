@@ -444,14 +444,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Define constrained chart specification schema.
-- [ ] Select chart type from result field types.
-- [ ] Bind chart data to executed result handles.
-- [ ] Validate axes units labels and date ordering.
-- [ ] Limit points and reject misleading specifications.
-- [ ] Add a plain table fallback for unsuitable charts.
-- [ ] Check three chart types against fixture results.
-- [ ] Record API alpha demo and tag v0.1.
+- [x] Define constrained chart specification schema.
+- [x] Select chart type from result field types.
+- [x] Bind chart data to executed result handles and source rows.
+- [x] Validate axes, units, labels, and date ordering.
+- [x] Limit points and fall back when charting could mislead.
+- [x] Add a plain table fallback for unsuitable charts.
+- [x] Check three chart types against fixture results.
+- [x] Record the [API alpha demo](evidence-charts.md).
+- [ ] Publish the v0.1 alpha tag after owner review.
 
 ### W18 / D28 - Sunday, December 06, 2026
 
@@ -461,14 +462,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Initialize React TypeScript and Vite app.
-- [ ] Add typed API client and request errors.
-- [ ] Build application navigation and layout.
-- [ ] Create dataset overview and schema panel.
-- [ ] Display profile metrics and quality warnings.
-- [ ] Add loading empty and failed-request states.
-- [ ] Check component rendering and API integration.
-- [ ] Complete chart-contract and frontend-foundation PR P09.
+- [x] Reuse the existing React, TypeScript, and Vite app.
+- [x] Add typed API client and request errors.
+- [x] Build application navigation and layout.
+- [x] Create dataset overview and schema panel.
+- [x] Display profile metrics and quality warnings.
+- [x] Add loading, empty, and failed-request states.
+- [x] Check component rendering and API integration.
+- [x] Complete the W18 implementation in [PR P09](https://github.com/matthewxkong/ai-data-investigator/pull/29).
 
 ### W19 / D29 - Monday, December 07, 2026
 

@@ -1,4 +1,4 @@
-> Current: [W16 scoped follow-ups](progress/w16.md). W17 chart output is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
+> Current: [W18 dataset overview](progress/w18.md). W19 CSV upload and dataset selection is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 
