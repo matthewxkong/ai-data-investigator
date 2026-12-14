@@ -479,14 +479,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Add file picker and drag-and-drop upload.
-- [ ] Show upload size and validation feedback.
-- [ ] Show import progress and cancel controls.
-- [ ] Render paginated data preview.
-- [ ] Build dataset selector and current dataset state.
-- [ ] Wire delete confirmation and post-delete cleanup.
-- [ ] Check upload invalid file and delete flows.
-- [ ] Document supported upload workflow.
+- [x] Add file picker and drag-and-drop upload.
+- [x] Show upload size and validation feedback.
+- [x] Show transfer progress, import status, and a cancel control.
+- [x] Render paginated data preview.
+- [x] Build dataset selector and current dataset state.
+- [x] Wire delete confirmation and post-delete cleanup.
+- [x] Check upload, invalid file, and delete flows.
+- [x] Document supported upload workflow.
 
 ### W20 / D30 - Tuesday, December 08, 2026
 
