@@ -128,6 +128,28 @@ class EventRepository:
             )
         return run, records, pending
 
+    def cancel_pending(self, run_id: UUID, *, session_id: str) -> None:
+        stamp = datetime.now(UTC).isoformat()
+        with self.database.connection(write=True) as connection:
+            run = self.owned(connection, run_id, session_id)
+            records = self.read(connection, run_id, session_id)
+            if (
+                run.status != InvestigationStatus.COMPLETED
+                or not records
+                or not isinstance(records[-1].event, AwaitingClarification)
+            ):
+                raise ApiError(409, "investigation_state", "No clarification is pending.")
+            self.insert(
+                connection,
+                run_id,
+                Stopped(status=InvestigationStatus.CANCELLED, code="cancelled"),
+                stamp,
+            )
+            connection.execute(
+                "UPDATE investigations SET status = 'cancelled', updated_at = ? WHERE id = ?",
+                (stamp, str(run_id)),
+            )
+
     @staticmethod
     def check_version(
         connection: sqlite3.Connection, run: InvestigationMetadata, event: Started | None
