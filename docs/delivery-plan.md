@@ -479,14 +479,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Add file picker and drag-and-drop upload.
-- [ ] Show upload size and validation feedback.
-- [ ] Show import progress and cancel controls.
-- [ ] Render paginated data preview.
-- [ ] Build dataset selector and current dataset state.
-- [ ] Wire delete confirmation and post-delete cleanup.
-- [ ] Check upload invalid file and delete flows.
-- [ ] Document supported upload workflow.
+- [x] Add file picker and drag-and-drop upload.
+- [x] Show upload size and validation feedback.
+- [x] Show transfer progress, import status, and a cancel control.
+- [x] Render paginated data preview.
+- [x] Build dataset selector and current dataset state.
+- [x] Wire delete confirmation and post-delete cleanup.
+- [x] Check upload, invalid file, and delete flows.
+- [x] Document supported upload workflow.
 
 ### W20 / D30 - Tuesday, December 08, 2026
 
@@ -496,14 +496,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Build question composer and example prompts.
-- [ ] Render user turns and assistant answers.
-- [ ] Poll typed investigation status endpoints.
-- [ ] Show tool names status and timing.
-- [ ] Add clarification reply interface.
-- [ ] Add cancellation and retry controls.
-- [ ] Check conversation and error-recovery flows.
-- [ ] Finish upload and conversation PR P10.
+- [x] Build question composer and example prompts.
+- [x] Render user turns and assistant answers.
+- [x] Poll typed investigation status endpoints.
+- [x] Show tool names, status, and timing.
+- [x] Add clarification reply interface.
+- [x] Add cancellation and retry controls.
+- [x] Check conversation and error-recovery flows.
+- [x] Complete the upload and conversation implementation in [P10](https://github.com/matthewxkong/ai-data-investigator/pull/32).
 
 ### W21 / D31 - Wednesday, December 09, 2026
 

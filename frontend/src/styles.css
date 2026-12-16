@@ -406,6 +406,232 @@ meter::-moz-meter-bar {
   border-color: #dfaaa3;
 }
 
+.conversation {
+  overflow-wrap: anywhere;
+}
+.conversation form,
+.conversation .turn {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.conversation .question {
+  width: 100%;
+  font-weight: 650;
+}
+.question textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.75rem;
+  resize: vertical;
+  color: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  font-family: inherit;
+  font-size: 1rem;
+  border: 1px solid #a3b8bf;
+  border-radius: 0.5rem;
+}
+.conversation .sharing {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.sharing input {
+  flex: none;
+  accent-color: var(--accent);
+}
+.conversation .dataset-actions,
+.conversation .turn p {
+  margin-top: 0;
+}
+.turn .user-message,
+.turn .assistant-message {
+  padding: 0.7rem 0.95rem;
+  white-space: pre-wrap;
+  border-radius: 0.7rem;
+  color: inherit;
+  background: #f2f5f6;
+}
+.turn .user-message {
+  justify-self: end;
+  background: #e3f4ee;
+}
+.turn strong {
+  display: block;
+}
+.turn .run-status {
+  font-weight: 650;
+  color: var(--accent);
+}
+.conversation [role="alert"] {
+  color: #842c26;
+}
+.conversation > button {
+  margin-top: 0.75rem;
+}
+
+.drop-zone {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+  padding: 1rem;
+  border: 1px dashed #86aaa1;
+  border-radius: 0.6rem;
+  background: #f5faf8;
+}
+.drop-zone.dragging {
+  border-color: var(--accent);
+  background: #e1f5ec;
+}
+.file-picker {
+  position: relative;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #bfd2cb;
+  border-radius: 0.5rem;
+  background: var(--white);
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.file-picker:focus-within {
+  outline: 3px solid #239d8d;
+  outline-offset: 3px;
+}
+.file-picker:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.file-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.upload-panel p,
+.upload-progress,
+.dataset-notice,
+dialog {
+  overflow-wrap: anywhere;
+}
+.dataset-actions,
+.preview-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
+}
+.upload-progress {
+  display: grid;
+  justify-items: start;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
+  font-size: 0.875rem;
+}
+.upload-progress progress {
+  width: min(100%, 19rem);
+  accent-color: var(--accent);
+}
+.dataset-picker,
+.dataset-notice {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.dataset-picker label {
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.dataset-picker select {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.55rem;
+  font: inherit;
+  border: 1px solid #c5d2d8;
+  border-radius: 0.5rem;
+  background: var(--white);
+  color: inherit;
+}
+.dataset-notice {
+  padding: 0.8rem 1.3rem;
+}
+.action-error,
+.dataset-notice.error-panel {
+  color: #842c26;
+}
+.danger {
+  min-height: 2.4rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid #d8aaa5;
+  border-radius: 0.5rem;
+  background: #fff4f1;
+  color: #842c26;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.danger:hover:not(:disabled) {
+  background: #f9e1dc;
+}
+dialog {
+  width: min(29rem, calc(100% - 2rem));
+  padding: 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #11293299;
+}
+dialog p {
+  margin-top: 0.55rem;
+  color: var(--muted);
+}
+.preview-panel {
+  padding-bottom: 1rem;
+}
+.preview-panel table {
+  width: 100%;
+  min-width: 0;
+}
+.preview-panel tbody th {
+  width: auto;
+}
+.preview-panel th:not(:first-child),
+.preview-panel td {
+  min-width: 5.25rem;
+}
+.preview-panel th,
+.preview-panel td {
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  vertical-align: top;
+}
+.preview-actions {
+  margin-inline: 1.3rem;
+}
+.missing-cell,
+.truncated-cell {
+  color: var(--muted);
+  font-style: italic;
+}
+
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: 11.5rem minmax(0, 1fr);

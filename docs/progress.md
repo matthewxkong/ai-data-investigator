@@ -1,4 +1,4 @@
-> Current: [W18 dataset overview](progress/w18.md). W19 CSV upload and dataset selection is next. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
+> Current: [W20 investigation conversation](progress/w20.md). W21 adds the evidence panel. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 

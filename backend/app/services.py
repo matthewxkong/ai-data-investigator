@@ -1,5 +1,6 @@
 """Per-application services; repositories open their own short-lived connections."""
 
+import asyncio
 from dataclasses import dataclass, field
 from threading import BoundedSemaphore
 from uuid import UUID
@@ -34,6 +35,7 @@ class Services:
     schema: SchemaService
     query_worker: QueryWorker
     live_investigations: BoundedSemaphore = field(default_factory=lambda: BoundedSemaphore(2))
+    active_runs: dict[UUID, asyncio.Task[None]] = field(default_factory=dict)
 
     def model_session(self, limits: Limits | None = None) -> ModelSession:
         return ModelSession(configured_provider(self.settings), limits or Limits())

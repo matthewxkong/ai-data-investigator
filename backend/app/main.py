@@ -1,5 +1,6 @@
 """Application lifecycle and system routes; analytical APIs arrive in later milestones."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -38,6 +39,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             application.state.started = False
+            tasks = list(services.active_runs.values())
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     application = FastAPI(
         title="AI Data Investigator",

@@ -18,7 +18,7 @@ The first demonstration will answer: **How did monthly revenue change by region?
 
 W07 adds [dataset listing, paginated previews, and deletion](docs/dataset-lifecycle.md). W06 adds [deterministic data profiling](docs/data-profiling.md): exact missing/distinct/duplicate counts, numeric summaries, and bounded category frequencies through `GET /api/datasets/<id>/profile`.
 
-The React workspace displays the latest dataset for the current browser session. It shows source metadata, column types, distinct and missing counts, duplicate rows, and data-quality warnings. The local dataset overview requires no model key.
+The React workspace lets you upload CSVs, switch between datasets in the current browser session, page through source rows, and delete imports. The overview shows source metadata, column types, distinct and missing counts, duplicate rows, and data-quality warnings. These features require no model key.
 
 ## Run locally
 
@@ -44,13 +44,19 @@ npm run dev
 
 Open <http://127.0.0.1:5173>. The page should report **API connected**. The API health endpoint is <http://127.0.0.1:8000/api/health> and interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
-In a fresh browser session, select **Load sales sample** to import the bundled synthetic CSV. The overview should show 13 rows, 8 columns, 10 missing cells, and 1 duplicate row. Refresh the page to reopen that dataset in the same browser session.
+In a fresh browser session, select **Load sales sample** to import the bundled synthetic CSV. The overview shows 13 rows, 8 columns, 10 missing cells, and 1 duplicate row.
 
 Metadata storage is initialized on application startup. Readiness at <http://127.0.0.1:8000/api/ready> should return `{"status":"ready","metadata_schema_version":5}`. Liveness reports that the process responds; readiness checks only the metadata foundation, not a model provider or analytical worker.
 
 ## Upload a local CSV
 
-With the API running, execute this from the repository root. On Windows use `curl.exe`; on macOS/Linux use `curl`.
+1. In the browser, choose or drop one UTF-8 `.csv` file up to 25 MB, then select **Upload file**. The progress bar tracks the transfer, followed by an import indicator while the local API processes the file.
+2. Use **Current dataset** to select an import. **Data preview** shows ten source rows at a time and labels missing and truncated cells.
+3. To remove the selected import and its associated investigations, select **Delete dataset** and confirm. The workspace selects the latest remaining import.
+
+**Cancel upload** stops the browser request. If the transfer already finished, select **Refresh** to check whether the server completed the import. Reloading the browser in the same session opens the newest import.
+
+To upload through the API instead, run this from the repository root with the API running. On Windows use `curl.exe`. On macOS or Linux use `curl`.
 
 ```sh
 curl.exe -c cookies.txt -b cookies.txt -H "Content-Type: text/csv" -H "X-Filename: sales.csv" --data-binary @fixtures/generated/sales.csv http://127.0.0.1:8000/api/datasets
@@ -63,6 +69,12 @@ Uploads accept UTF-8 with optional BOM, comma/semicolon/tab delimiters, standard
 Initial caps: **25,000,000 bytes, 100,000 data rows, 256 columns**, 256 characters per header, 131,072 per field, and 1,048,576 per physical line. Two imports can run concurrently per API process. The fixed-operation DuckDB child has a 256 MB database-memory budget and 45-second import timeout. Invalid inputs leave no published artifacts or metadata. See [the upload contract](docs/csv-ingestion.md) for exact behavior and recovery limits.
 
 Uploads are for local development/test use and are disabled in production mode. Published artifacts are stored locally under the configured data directory; no model call is made. Reuse the upload session cookie to list imports with `GET /api/datasets`, preview rows with `GET /api/datasets/<id>/preview`, or remove an import with `DELETE /api/datasets/<id>`. See the [retention and deletion contract](docs/dataset-lifecycle.md).
+
+## Ask a question in the browser
+
+Configure the [model provider and query worker](docs/live-investigation.md), select a dataset, and open **Investigation**. Enter a question or choose an example. Review the sharing notice and opt in before sending. The conversation shows tool activity, elapsed times, clarification prompts, and answers.
+
+Use **Cancel investigation** to stop an active or paused turn. Reopening a dataset loads its latest conversation. After a grounded answer, ask a follow-up or start a separate investigation. If a request loses its connection, reload the conversation to check its status before submitting again.
 
 ## Inspect a dataset schema
 

@@ -8,6 +8,18 @@ export type Dataset = {
   sha256: string;
 };
 
+export type PreviewCell = { value: string | null; truncated: boolean };
+type PreviewColumn = { original_name: string; safe_name: string };
+export type PreviewPage = {
+  columns: PreviewColumn[];
+  rows: PreviewCell[][];
+  offset: number;
+  next_offset: number | null;
+};
+
+export const PREVIEW_PAGE_SIZE = 10;
+const DATASET_LIST_PAGE_SIZE = 100;
+
 type Warning = { code: string; message: string };
 export type SchemaColumn = {
   original_name: string;
@@ -42,7 +54,7 @@ export class ApiError extends Error {
   }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
+export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -105,7 +117,22 @@ function unexpected(): ApiError {
   );
 }
 
-async function request(
+function responseError(status: number, body: unknown): ApiError {
+  const error = record(body) && record(body.error) ? body.error : null;
+  return new ApiError(
+    typeof error?.message === "string"
+      ? error.message
+      : "The local API request failed.",
+    status,
+    typeof error?.code === "string" ? error.code : "request_error",
+  );
+}
+
+function datasetPath(selected: Dataset) {
+  return `/datasets/${encodeURIComponent(selected.id)}`;
+}
+
+export async function request(
   path: string,
   signal: AbortSignal,
   init?: RequestInit,
@@ -124,17 +151,9 @@ async function request(
       "network_error",
     );
   }
+  if (response.status === 204) return null;
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = record(body) && record(body.error) ? body.error : null;
-    throw new ApiError(
-      typeof error?.message === "string"
-        ? error.message
-        : "The local API request failed.",
-      response.status,
-      typeof error?.code === "string" ? error.code : "request_error",
-    );
-  }
+  if (!response.ok) throw responseError(response.status, body);
   return body;
 }
 
@@ -149,47 +168,175 @@ export async function checkApi(signal: AbortSignal): Promise<void> {
   }
 }
 
-export async function latestDataset(
-  signal: AbortSignal,
-): Promise<Dataset | null> {
-  let body: unknown;
+export async function listDatasets(signal: AbortSignal): Promise<Dataset[]> {
+  const datasets = new Map<string, Dataset>();
+  let offset = 0;
   try {
-    body = await request("/datasets?limit=1", signal);
+    while (true) {
+      signal.throwIfAborted();
+      const body = await request(
+        `/datasets?limit=${DATASET_LIST_PAGE_SIZE}&offset=${offset}`,
+        signal,
+      );
+      if (
+        !record(body) ||
+        !Array.isArray(body.datasets) ||
+        body.datasets.length > DATASET_LIST_PAGE_SIZE ||
+        !body.datasets.every(dataset)
+      ) {
+        throw unexpected();
+      }
+      for (const entry of body.datasets) {
+        if (!datasets.has(entry.id)) datasets.set(entry.id, entry);
+      }
+      if (body.next_offset === null) return [...datasets.values()];
+      if (
+        body.datasets.length !== DATASET_LIST_PAGE_SIZE ||
+        body.next_offset !== offset + body.datasets.length
+      )
+        throw unexpected();
+      offset = body.next_offset;
+    }
   } catch (error) {
     if (
       error instanceof ApiError &&
       error.status === 401 &&
       error.code === "session_required"
     ) {
-      return null;
+      return [];
     }
     throw error;
   }
-  if (!record(body) || !Array.isArray(body.datasets)) throw unexpected();
-  const first: unknown = body.datasets[0];
-  if (first === undefined) return null;
-  if (!dataset(first)) throw unexpected();
-  return first;
 }
 
-export async function uploadSample(
-  csv: string,
+export async function uploadCsv(
+  csv: File,
   signal: AbortSignal,
+  onProgress: (sent: number) => void,
 ): Promise<Dataset> {
-  const body = await request("/datasets", signal, {
-    method: "POST",
-    headers: { "Content-Type": "text/csv", "X-Filename": "sample-sales.csv" },
-    body: csv,
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", "/api/datasets");
+    request.responseType = "json";
+    request.timeout = 180_000;
+    request.setRequestHeader("Content-Type", "text/csv");
+    request.setRequestHeader("X-Filename", encodeURIComponent(csv.name));
+
+    const cancel = () => request.abort();
+    const cleanup = () => signal.removeEventListener("abort", cancel);
+    request.upload.addEventListener("progress", (event) =>
+      onProgress(Math.min(event.loaded, csv.size)),
+    );
+    request.upload.addEventListener("load", () => onProgress(csv.size));
+    request.addEventListener("load", () => {
+      const body: unknown = request.response;
+      if (request.status !== 201) reject(responseError(request.status, body));
+      else if (dataset(body)) resolve(body);
+      else reject(unexpected());
+    });
+    request.addEventListener("error", () =>
+      reject(
+        new ApiError(
+          "The upload connection was interrupted. Refresh to check whether the import finished.",
+          0,
+          "network_error",
+        ),
+      ),
+    );
+    request.addEventListener("timeout", () =>
+      reject(
+        new ApiError(
+          "The upload timed out. Refresh to check whether the import finished.",
+          0,
+          "upload_timeout",
+        ),
+      ),
+    );
+    request.addEventListener("abort", () => reject(signal.reason));
+    request.addEventListener("loadend", cleanup);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      request.send(csv);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
-  if (!dataset(body)) throw unexpected();
-  return body;
+}
+
+function previewColumn(value: unknown): value is PreviewColumn {
+  return (
+    record(value) &&
+    typeof value.original_name === "string" &&
+    typeof value.safe_name === "string"
+  );
+}
+
+function previewCell(value: unknown): value is PreviewCell {
+  return (
+    record(value) &&
+    (value.value === null || typeof value.value === "string") &&
+    typeof value.truncated === "boolean" &&
+    (value.value !== null || value.truncated === false)
+  );
+}
+
+export async function previewDataset(
+  selected: Dataset,
+  offset: number,
+  signal: AbortSignal,
+): Promise<PreviewPage> {
+  const body = await request(
+    `${datasetPath(selected)}/preview?limit=${PREVIEW_PAGE_SIZE}&offset=${offset}`,
+    signal,
+  );
+  if (
+    !record(body) ||
+    body.dataset_id !== selected.id ||
+    body.dataset_version !== selected.version ||
+    body.offset !== offset ||
+    body.row_count !== selected.row_count ||
+    !Array.isArray(body.columns) ||
+    body.columns.length === 0 ||
+    !body.columns.every(previewColumn) ||
+    new Set(body.columns.map((column) => column.safe_name)).size !==
+      body.columns.length ||
+    !Array.isArray(body.rows) ||
+    body.rows.length !==
+      Math.min(PREVIEW_PAGE_SIZE, Math.max(0, selected.row_count - offset))
+  ) {
+    throw unexpected();
+  }
+  const { columns, rows } = body;
+  if (
+    !rows.every(
+      (row: unknown) =>
+        Array.isArray(row) &&
+        row.length === columns.length &&
+        row.every(previewCell),
+    )
+  ) {
+    throw unexpected();
+  }
+  const nextOffset =
+    offset + rows.length < selected.row_count ? offset + rows.length : null;
+  if (body.next_offset !== nextOffset) throw unexpected();
+  return { columns, rows, offset, next_offset: nextOffset };
+}
+
+export async function deleteDataset(
+  selected: Dataset,
+  signal: AbortSignal,
+): Promise<void> {
+  await request(datasetPath(selected), signal, { method: "DELETE" });
 }
 
 export async function inspectDataset(
   selected: Dataset,
   signal: AbortSignal,
 ): Promise<Overview> {
-  const path = `/datasets/${encodeURIComponent(selected.id)}`;
+  const path = datasetPath(selected);
   // Both endpoints scan the same local DuckDB artifact. Avoid overlapping scans.
   const schema = await request(`${path}/schema`, signal);
   const profile = await request(`${path}/profile`, signal);

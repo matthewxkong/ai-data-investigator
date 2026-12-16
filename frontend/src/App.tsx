@@ -1,5 +1,9 @@
+import { Conversation } from "./Conversation";
+import { CsvUpload } from "./CsvUpload";
 import { DatasetOverview } from "./DatasetOverview";
-import { useOverview } from "./useOverview";
+import { DatasetPicker } from "./DatasetPicker";
+import { DatasetPreview } from "./DatasetPreview";
+import { useDatasetWorkspace } from "./useDatasetWorkspace";
 
 const connectionLabel = {
   checking: "Checking API",
@@ -8,8 +12,18 @@ const connectionLabel = {
 };
 
 export function App() {
-  const { state, connection, load } = useOverview();
-  const loading = state.kind === "loading";
+  const workspace = useDatasetWorkspace();
+  const {
+    datasets,
+    selected,
+    connection,
+    notice,
+    inspection,
+    operation,
+    listError,
+    refreshing,
+  } = workspace;
+  const busy = refreshing || Boolean(operation);
 
   return (
     <div className="workspace">
@@ -25,7 +39,9 @@ export function App() {
         </a>
         <nav aria-label="Workspace">
           <a href="#overview">Overview</a>
-          {state.kind === "ready" && (
+          {selected && <a href="#conversation">Investigation</a>}
+          {selected && <a href="#preview">Data preview</a>}
+          {inspection?.kind === "ready" && (
             <>
               <a href="#schema">Schema</a>
               <a href="#quality">Data quality</a>
@@ -43,9 +59,9 @@ export function App() {
           <p>Local workspace</p>
           <button
             className="secondary"
-            onClick={() => void load(false)}
+            onClick={() => void workspace.refresh()}
             type="button"
-            disabled={loading}
+            disabled={busy}
           >
             Refresh
           </button>
@@ -53,59 +69,109 @@ export function App() {
         <div className="content">
           <div className="intro">
             <h1>Dataset overview</h1>
-            <p>
-              Inspect the latest dataset in this session before you start an
-              investigation.
-            </p>
+            <p>Upload, preview, and inspect CSVs in this browser session.</p>
           </div>
-          {state.kind === "loading" && (
-            <div className="panel state-panel" role="status">
-              {state.sample
-                ? "Loading and profiling sample data…"
-                : "Loading your dataset overview…"}
-            </div>
-          )}
-          {state.kind === "empty" && (
-            <section
-              className="panel state-panel"
-              aria-labelledby="empty-title"
-            >
-              <div className="file-icon" aria-hidden="true">
-                CSV
+          <div className="dataset">
+            <CsvUpload
+              busy={busy || connection !== "connected" || Boolean(listError)}
+              progress={operation?.kind === "upload" ? operation : undefined}
+              onUpload={workspace.upload}
+              onCancel={workspace.cancelUpload}
+              showSample={!selected}
+            />
+            {notice && (
+              <div
+                className={`panel dataset-notice${notice.error ? " error-panel" : ""}`}
+              >
+                <p role={notice.error ? "alert" : "status"}>{notice.message}</p>
+                {notice.retryDelete && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (notice.retryDelete)
+                        void workspace.remove(notice.retryDelete);
+                    }}
+                  >
+                    Retry cleanup
+                  </button>
+                )}
               </div>
-              <h2 id="empty-title">No dataset in this session</h2>
-              <p>
-                Load a synthetic sales CSV to explore the schema, missing
-                values, and duplicate rows.
+            )}
+            {listError ? (
+              <section
+                className="panel state-panel error-panel"
+                aria-labelledby="list-error-title"
+              >
+                <h2 id="list-error-title">Could not load the dataset list</h2>
+                <p role="alert">{listError}</p>
+                <button
+                  className="secondary"
+                  onClick={() => void workspace.refresh()}
+                  type="button"
+                >
+                  Retry list
+                </button>
+              </section>
+            ) : !selected && refreshing ? (
+              <p className="panel state-panel" role="status">
+                Loading datasets…
               </p>
-              <button
-                className="primary"
-                onClick={() => void load(true)}
-                type="button"
-              >
-                Load sales sample
-              </button>
-            </section>
-          )}
-          {state.kind === "error" && (
-            <section
-              className="panel state-panel error-panel"
-              aria-labelledby="error-title"
-            >
-              <h2 id="error-title">Could not load the overview</h2>
-              <p role="alert">{state.message}</p>
-              <button
-                className="primary"
-                onClick={() => void load(false)}
-                type="button"
-              >
-                Try again
-              </button>
-            </section>
-          )}
-          {state.kind === "ready" && (
-            <DatasetOverview overview={state.overview} />
-          )}
+            ) : (
+              !selected && (
+                <section
+                  className="panel panel-heading"
+                  aria-labelledby="empty-title"
+                >
+                  <h2 id="empty-title">No dataset in this session</h2>
+                  <p>Upload a CSV or try the synthetic sales sample.</p>
+                </section>
+              )
+            )}
+            {selected && (
+              <>
+                <DatasetPicker
+                  datasets={datasets}
+                  selected={selected}
+                  busy={busy}
+                  onSelect={workspace.select}
+                  onDelete={(dataset) => void workspace.remove(dataset)}
+                />
+                <Conversation key={selected.id} dataset={selected} />
+                {operation?.kind === "delete" && (
+                  <p role="status">Deleting dataset…</p>
+                )}
+                {inspection?.kind === "error" ? (
+                  <section
+                    className="panel state-panel error-panel"
+                    aria-labelledby="error-title"
+                  >
+                    <h2 id="error-title">Could not load the overview</h2>
+                    <p role="alert">{inspection.message}</p>
+                    <button
+                      className="secondary"
+                      onClick={workspace.retryInspection}
+                      type="button"
+                    >
+                      Retry overview
+                    </button>
+                  </section>
+                ) : inspection?.kind === "ready" ? (
+                  <DatasetOverview overview={inspection.overview} />
+                ) : (
+                  <p className="panel state-panel" role="status">
+                    Loading the dataset overview…
+                  </p>
+                )}
+                <DatasetPreview
+                  key={selected.id}
+                  dataset={selected}
+                  waiting={!inspection}
+                />
+              </>
+            )}
+          </div>
         </div>
       </main>
     </div>
