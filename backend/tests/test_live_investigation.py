@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from typing import cast
@@ -51,6 +52,49 @@ def upload(client: TestClient) -> str:
     )
     assert result.status_code == 201
     return str(result.json()["id"])
+
+
+def test_async_investigations_support_owned_cancel_and_resume(
+    settings: Settings, monkeypatch: MonkeyPatch
+) -> None:
+    class WaitingProvider:
+        async def next_turn(self, request: ModelInput, *, max_output_tokens: int) -> ModelTurn:
+            await asyncio.Future()
+            raise AssertionError("Cancelled provider resumed.")
+
+    monkeypatch.setattr(
+        Services, "model_session", lambda self: ModelSession(WaitingProvider(), Limits())
+    )
+    headers = {"Prefer": "respond-async"}
+    app = create_app(settings)
+    with TestClient(app) as owner:
+        body = {"dataset_id": upload(owner), "question": "How many?", "share_with_model": True}
+        run = owner.post("/api/investigations", headers=headers, json=body)
+        assert run.status_code == 202
+        path = run.headers["location"]
+        assert owner.get(path).json()["status"] == "running"
+        with TestClient(create_app(settings)) as other:
+            upload(other)
+            assert other.post(path + "/cancel").status_code == 404
+        assert owner.post(path + "/cancel").json()["status"] == "cancelled"
+        assert owner.post(path + "/cancel").json()["events"][-1]["event"]["code"] == "cancelled"
+
+        body["question"] = "How many orders on 03/04/2026?"
+        for resume in (False, True):
+            paused = owner.post("/api/investigations", headers=headers, json=body)
+            assert paused.json()["status"] == "awaiting_clarification"
+            path = paused.headers["location"]
+            if resume:
+                reply = owner.post(
+                    path + "/clarification", headers=headers, json={"answer": "March 4"}
+                )
+                assert reply.status_code == 202
+                assert reply.json()["status"] == "running"
+            assert owner.post(path + "/cancel").json()["status"] == "cancelled"
+            assert (
+                owner.post(path + "/clarification", json={"answer": "March 4"}).status_code == 409
+            )
+        assert not app.state.services.active_runs
 
 
 def test_live_route_requires_consent_and_config_and_checks_ownership(settings: Settings) -> None:
