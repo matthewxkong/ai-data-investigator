@@ -50,6 +50,8 @@ let vite;
 let api;
 let DatasetOverview;
 let validateCsvFile;
+let investigations;
+let Turn;
 
 class FakeUpload extends EventTarget {
   upload = new EventTarget();
@@ -76,6 +78,8 @@ before(async () => {
     appType: "custom",
   });
   api = await vite.ssrLoadModule("/src/api.ts");
+  investigations = await vite.ssrLoadModule("/src/investigations.ts");
+  ({ Turn } = await vite.ssrLoadModule("/src/Conversation.tsx"));
   ({ DatasetOverview } = await vite.ssrLoadModule("/src/DatasetOverview.tsx"));
   ({ validateCsvFile } = await vite.ssrLoadModule("/src/CsvUpload.tsx"));
 });
@@ -120,6 +124,106 @@ test("lists later pages and rejects a cursor that would repeat a page", async ({
   assert.deepEqual(await api.listDatasets(signal), [...firstPage, dataset]);
   cursor = 0;
   await assert.rejects(api.listDatasets(signal), { code: "invalid_response" });
+});
+
+test("renders clarification, tool timing and the server answer without local result rows", () => {
+  const events = [
+    { kind: "awaiting_clarification", prompt: { question: "Gross or net?" } },
+    { kind: "clarified", answer: "Net" },
+    { kind: "tool_started", tool: "run_sql" },
+    { kind: "tool_succeeded", local_result: { rows: [["private row"]] } },
+    {
+      kind: "finished",
+      outcome: { kind: "answer", text: "Verified value: 13 rows." },
+      report: {},
+    },
+  ].map((event, index) => ({
+    event,
+    created_at: new Date(index * 125).toISOString(),
+  }));
+  const body = {
+    id: "run",
+    dataset_id: dataset.id,
+    question: "How many?",
+    parent_id: null,
+    turn: 1,
+    status: "completed",
+    events,
+  };
+  const run = investigations.parseRun(body, dataset.id);
+  assert.equal(run.canFollowUp, true);
+  const html = renderToStaticMarkup(createElement(Turn, { run }));
+  assert.match(html, /Gross or net\?/);
+  assert.match(html, /Net/);
+  assert.match(html, /run_sql.*125 ms/);
+  assert.match(html, /Verified value: 13 rows/);
+  assert.doesNotMatch(html, /private row/);
+  assert.throws(() => investigations.parseRun(body, "another dataset"), {
+    code: "invalid_response",
+  });
+});
+
+test("uses background requests for questions and replies and recovers from polling errors", async ({
+  mock,
+}) => {
+  const body = {
+    id: "run",
+    dataset_id: dataset.id,
+    question: "Which month?",
+    parent_id: null,
+    turn: 1,
+    status: "awaiting_clarification",
+    events: [],
+  };
+  let polls = 0;
+  mock.method(globalThis, "fetch", async (url, init) => {
+    if (init.method === "POST") {
+      if (url.endsWith("/cancel"))
+        return Response.json({ ...body, status: "cancelled" });
+      assert.equal(init.headers.Prefer, "respond-async");
+      if (url.endsWith("/clarification")) {
+        assert.deepEqual(JSON.parse(init.body), { answer: "May" });
+        return Response.json({ ...body, status: "running" }, { status: 202 });
+      }
+      assert.deepEqual(JSON.parse(init.body), {
+        dataset_id: dataset.id,
+        question: body.question,
+        share_with_model: true,
+      });
+      return Response.json(body, { status: 202 });
+    }
+    assert.equal(url, "/api/investigations/run");
+    if (++polls === 1)
+      return Response.json(
+        { error: { code: "busy", message: "Try later" } },
+        { status: 503 },
+      );
+    return Response.json({ ...body, status: "running" });
+  });
+  const paused = await investigations.submitTurn(
+    dataset.id,
+    body.question,
+    undefined,
+    signal,
+  );
+  const running = await investigations.submitTurn(
+    dataset.id,
+    "May",
+    paused,
+    signal,
+  );
+  assert.equal(running.status, "running");
+  await assert.rejects(investigations.readRun(dataset.id, "run", signal), {
+    code: "busy",
+  });
+  assert.equal(
+    (await investigations.readRun(dataset.id, "run", signal)).status,
+    "running",
+  );
+  assert.equal(
+    (await investigations.cancelRun(dataset.id, "run", signal)).status,
+    "cancelled",
+  );
 });
 
 test("validates local file type, name, emptiness, and size", () => {
