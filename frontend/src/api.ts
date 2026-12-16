@@ -54,7 +54,7 @@ export class ApiError extends Error {
   }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
+export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -132,7 +132,7 @@ function datasetPath(selected: Dataset) {
   return `/datasets/${encodeURIComponent(selected.id)}`;
 }
 
-async function request(
+export async function request(
   path: string,
   signal: AbortSignal,
   init?: RequestInit,
