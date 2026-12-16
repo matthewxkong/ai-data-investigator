@@ -20,6 +20,14 @@ Sharing consent permits the provider to receive the question, safe column names 
 
 Preview the five published benchmark questions with `uv run --locked python -m app.live_benchmark`. With the provider configured and the image built, add `--run-live` to permit billable calls. The runner uses only verified public fixtures in a temporary workspace. It compares the cited SQL rows with checked-in expected rows and prints the model answer for manual review. A pass on the evidence comparison does not replace that review.
 
+## Browser status and cancellation
+
+The browser sends `Prefer: respond-async` on creation, follow-up, and clarification requests. The API returns `202` with the investigation snapshot and a `Location` header. A fast turn may already have completed or paused. Poll that location with the same session cookie while the status is `queued` or `running`. Clients that omit the preference keep the synchronous workflow above.
+
+Send `POST /api/investigations/{id}/cancel` with the owning cookie to cancel a running turn or dismiss a pending clarification. Repeating a successful cancellation returns the canceled snapshot. A finished answer is preserved if completion wins the race. Cancellation stops the agent from taking further steps. An already dispatched worker operation may finish within its existing time limit.
+
+The development API tracks active tasks in one process. Use a single server process for this workflow. Reloading the browser restores the latest turn and its ancestors from local history. A server restart cannot resume an interrupted task.
+
 ## Clarify or recover
 
 If the date in “How many orders on 03/04/2026?” could mean March 4 or April 3, the API returns `awaiting_clarification` before calling the model. A model can also ask about an unclear column, measure, or date range. Send the reply once with the same upload cookie:

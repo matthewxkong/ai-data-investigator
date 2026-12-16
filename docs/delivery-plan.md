@@ -496,14 +496,14 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Build question composer and example prompts.
-- [ ] Render user turns and assistant answers.
-- [ ] Poll typed investigation status endpoints.
-- [ ] Show tool names status and timing.
-- [ ] Add clarification reply interface.
-- [ ] Add cancellation and retry controls.
-- [ ] Check conversation and error-recovery flows.
-- [ ] Finish upload and conversation PR P10.
+- [x] Build question composer and example prompts.
+- [x] Render user turns and assistant answers.
+- [x] Poll typed investigation status endpoints.
+- [x] Show tool names, status, and timing.
+- [x] Add clarification reply interface.
+- [x] Add cancellation and retry controls.
+- [x] Check conversation and error-recovery flows.
+- [x] Complete the upload and conversation implementation in [P10](https://github.com/matthewxkong/ai-data-investigator/pull/32).
 
 ### W21 / D31 - Wednesday, December 09, 2026
 

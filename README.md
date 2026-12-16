@@ -70,6 +70,12 @@ Initial caps: **25,000,000 bytes, 100,000 data rows, 256 columns**, 256 characte
 
 Uploads are for local development/test use and are disabled in production mode. Published artifacts are stored locally under the configured data directory; no model call is made. Reuse the upload session cookie to list imports with `GET /api/datasets`, preview rows with `GET /api/datasets/<id>/preview`, or remove an import with `DELETE /api/datasets/<id>`. See the [retention and deletion contract](docs/dataset-lifecycle.md).
 
+## Ask a question in the browser
+
+Configure the [model provider and query worker](docs/live-investigation.md), select a dataset, and open **Investigation**. Enter a question or choose an example. Review the sharing notice and opt in before sending. The conversation shows tool activity, elapsed times, clarification prompts, and answers.
+
+Use **Cancel investigation** to stop an active or paused turn. Reopening a dataset loads its latest conversation. After a grounded answer, ask a follow-up or start a separate investigation. If a request loses its connection, reload the conversation to check its status before submitting again.
+
 ## Inspect a dataset schema
 
 Inspect an uploaded dataset with `GET /api/datasets/<id>/schema` using the same session cookie. The response explains inferred integer, decimal, boolean, date, datetime, categorical, or text types without returning raw cells. Ambiguous dates, mixed types, and leading-zero identifiers receive conservative warnings. `PUT /api/datasets/<id>/schema/overrides` replaces validated semantic overrides using an expected revision; it does not modify source data or physical types. See [schema rules and examples](docs/schema-inference.md).
