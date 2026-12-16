@@ -1,3 +1,4 @@
+import { Conversation } from "./Conversation";
 import { CsvUpload } from "./CsvUpload";
 import { DatasetOverview } from "./DatasetOverview";
 import { DatasetPicker } from "./DatasetPicker";
@@ -38,6 +39,7 @@ export function App() {
         </a>
         <nav aria-label="Workspace">
           <a href="#overview">Overview</a>
+          {selected && <a href="#conversation">Investigation</a>}
           {selected && <a href="#preview">Data preview</a>}
           {inspection?.kind === "ready" && (
             <>
@@ -136,6 +138,7 @@ export function App() {
                   onSelect={workspace.select}
                   onDelete={(dataset) => void workspace.remove(dataset)}
                 />
+                <Conversation key={selected.id} dataset={selected} />
                 {operation?.kind === "delete" && (
                   <p role="status">Deleting dataset…</p>
                 )}
