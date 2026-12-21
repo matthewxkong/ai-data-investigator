@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type Dataset } from "./api";
+import { EvidencePanel } from "./EvidencePanel";
 import {
   cancelRun,
   type Run,
@@ -19,7 +20,7 @@ function errorText(error: unknown) {
     : "The investigation could not be loaded.";
 }
 
-export function Turn({ run }: { run: Run }) {
+export function Turn({ run, version }: { run: Run; version: string }) {
   return (
     <article className="turn">
       <p className="user-message">
@@ -39,6 +40,9 @@ export function Turn({ run }: { run: Run }) {
             {item.text}
           </p>
         ),
+      )}
+      {run.findings && (
+        <EvidencePanel findings={run.findings} version={version} />
       )}
       <p className="run-status" role="status">
         {statuses[run.status]}
@@ -152,7 +156,7 @@ export function Conversation({ dataset }: { dataset: Dataset }) {
     >
       <h2 id="conversation-title">Investigate {dataset.name}</h2>
       {thread.map((run) => (
-        <Turn key={run.id} run={run} />
+        <Turn key={run.id} run={run} version={dataset.version} />
       ))}
       {busy && (
         <p role="status">
