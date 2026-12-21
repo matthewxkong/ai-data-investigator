@@ -34,6 +34,7 @@ class Finished(Contract):
     outcome: Annotated[Terminal, Field(discriminator="kind")]
     evidence: tuple[UUID, ...] = Field(default=(), max_length=8)
     report: GroundedReport | None = None
+    metric_context: str = Field(default="", max_length=1024)
 
 
 class Stopped(Contract):
