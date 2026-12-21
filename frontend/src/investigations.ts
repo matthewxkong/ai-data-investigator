@@ -1,4 +1,5 @@
 import { ApiError, record, request } from "./api";
+import { type Citation, citations, type Result, savedResult } from "./evidence";
 
 export const statuses = {
   queued: "Queued",
@@ -24,6 +25,7 @@ export type Run = {
   question: string;
   status: Status;
   items: TurnItem[];
+  findings?: (Citation | null)[];
   canFollowUp: boolean;
 };
 
@@ -55,6 +57,8 @@ export function parseRun(
   )
     invalid();
   const items: TurnItem[] = [];
+  const results = new Map<string, Result>();
+  let findings: Run["findings"];
   let active: Extract<TurnItem, { kind: "tool" }> | undefined;
   let grounded = false;
   for (const entry of body.events) {
@@ -72,6 +76,13 @@ export function parseRun(
       case "tool_failed":
       case "tool_succeeded":
       case "stopped":
+        if (event.kind === "tool_succeeded" && event.local_result) {
+          const result = savedResult(event);
+          if (result) {
+            if (results.has(result.id)) invalid();
+            results.set(result.id, result);
+          }
+        }
         if (active) {
           active.duration = Math.max(0, time - active.started);
           active.result =
@@ -106,6 +117,7 @@ export function parseRun(
         if (outcome.kind === "answer") {
           items.push({ kind: "assistant", text: nonempty(outcome.text) });
           grounded = record(event.report);
+          findings = citations(event, results);
         } else if (outcome.kind === "refusal") {
           items.push({
             kind: "assistant",
@@ -129,6 +141,7 @@ export function parseRun(
     status: body.status as Status,
     parent: body.parent_id === null ? null : nonempty(body.parent_id),
     items,
+    findings,
     canFollowUp: grounded && typeof body.turn === "number" && body.turn < 8,
   };
 }
