@@ -76,6 +76,10 @@ Configure the [model provider and query worker](docs/live-investigation.md), sel
 
 Use **Cancel investigation** to stop an active or paused turn. Reopening a dataset loads its latest conversation. After a grounded answer, ask a follow-up or start a separate investigation. If a request loses its connection, reload the conversation to check its status before submitting again.
 
+## Verify an answer
+
+Open **Answer evidence** under a completed answer and expand a finding. Follow its row link to the highlighted cell, inspect the SQL and bound values, or download the saved result as JSON. See the [sales sample walkthrough](docs/grounded-findings.md#check-the-sales-sample-in-the-browser).
+
 ## Inspect a dataset schema
 
 Inspect an uploaded dataset with `GET /api/datasets/<id>/schema` using the same session cookie. The response explains inferred integer, decimal, boolean, date, datetime, categorical, or text types without returning raw cells. Ambiguous dates, mixed types, and leading-zero identifiers receive conservative warnings. `PUT /api/datasets/<id>/schema/overrides` replaces validated semantic overrides using an expected revision; it does not modify source data or physical types. See [schema rules and examples](docs/schema-inference.md).

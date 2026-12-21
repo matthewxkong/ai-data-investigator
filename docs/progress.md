@@ -1,4 +1,4 @@
-> Current: [W20 investigation conversation](progress/w20.md). W21 adds the evidence panel. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
+> Current: [W21 answer evidence](progress/w21.md). W22 adds charts and the web MVP. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 
