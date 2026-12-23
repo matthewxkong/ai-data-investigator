@@ -19,4 +19,18 @@ docker build --tag adi-query-worker:local worker
 uv run --locked python -m app.chart_demo
 ```
 
-The demo loads the checked-in synthetic sales fixture and prints three specs: revenue by region, orders by day, and quantity against unit price. It runs the real query worker on temporary data and needs no API key. Linux CI runs it alongside the owner-scoped endpoint test. The frontend will render these specs in a later milestone. Publish the alpha tag after review of the stacked changes.
+The demo loads the checked-in synthetic sales fixture and prints three specs for the examples below. It runs the real query worker on temporary data and needs no API key. Linux CI runs it alongside the owner-scoped endpoint test.
+
+## Browser demo
+
+With the investigation provider configured, upload `fixtures/generated/sales.csv` and try each question in a new investigation.
+
+| Question | Expected view for the demo query | What to check |
+| --- | --- | --- |
+| What is total revenue by region? | Four bars | Compare each region with the table and check the zero baseline. |
+| How many orders were placed on each of the ten latest order dates? | A line with ten dates | Dates run forward even when SQL returned the latest day first. Hover to find the original row. |
+| Show quantity and unit price for ten sales. | A scatter plot | Check the SQL limit and compare coordinates with the saved rows. Overlapping points can share a position. |
+
+Expand **Answer evidence** and choose **Chart** inside a finding. Look under **Additional query results** for queries the answer did not cite. The provider may choose different SQL, so the available charts depend on the returned columns and values. If the result cannot be plotted, the table stays available with an explanation.
+
+Use **Download PNG** for an image, then **Table** to inspect exact values. Switching views uses saved evidence and does not rerun the investigation.

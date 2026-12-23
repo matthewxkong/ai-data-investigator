@@ -530,14 +530,15 @@ Implemented November 17 on a separate branch dependent on W05 PR #10; tracking i
 
 **Candidate commits:**
 
-- [ ] Integrate React Plotly chart renderer.
-- [ ] Render bar line and scatter specifications.
-- [ ] Add chart table toggle and responsive resizing.
-- [ ] Display chart labels units and sample limits.
-- [ ] Export a supported chart image.
-- [ ] Exercise three user journeys end to end.
-- [ ] Fix MVP integration defects found in those journeys.
-- [ ] Record MVP demo tag v0.2 and merge P11.
+- [x] Integrate React Plotly chart renderer.
+- [x] Render bar, line and scatter specifications.
+- [x] Add chart/table toggle and responsive resizing.
+- [x] Display chart labels, units and sample limits.
+- [x] Export a supported chart image.
+- [x] Exercise three user journeys end to end.
+- [x] Make uncited query results accessible separately from findings.
+- [x] Record the [MVP demo](progress/w22.md) and prepare local tag v0.2.
+- [ ] Merge P11 after review and publish the release tag.
 
 ### W23 / D35 - Sunday, December 13, 2026
 

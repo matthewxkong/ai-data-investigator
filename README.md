@@ -78,6 +78,8 @@ Use **Cancel investigation** to stop an active or paused turn. Reopening a datas
 
 ## Verify an answer
 
+In **Answer evidence**, expand a result and select **Chart** to plot the saved rows. Use **Download PNG** for a 1200 × 720 image or **Table** to check the exact values. [Try the three chart examples](docs/evidence-charts.md#browser-demo).
+
 Open **Answer evidence** under a completed answer and expand a finding. Follow its row link to the highlighted cell, inspect the SQL and bound values, or download the saved result as JSON. See the [sales sample walkthrough](docs/grounded-findings.md#check-the-sales-sample-in-the-browser).
 
 ## Inspect a dataset schema
