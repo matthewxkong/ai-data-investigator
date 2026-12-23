@@ -26,6 +26,7 @@ export type Run = {
   status: Status;
   items: TurnItem[];
   findings?: (Citation | null)[];
+  additionalResults: Result[];
   canFollowUp: boolean;
 };
 
@@ -142,6 +143,13 @@ export function parseRun(
     parent: body.parent_id === null ? null : nonempty(body.parent_id),
     items,
     findings,
+    additionalResults:
+      findings?.length && findings.every(Boolean)
+        ? [...results.values()].filter(
+            (result) =>
+              !findings.some((finding) => finding?.result.id === result.id),
+          )
+        : [],
     canFollowUp: grounded && typeof body.turn === "number" && body.turn < 8,
   };
 }

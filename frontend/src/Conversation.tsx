@@ -42,7 +42,12 @@ export function Turn({ run, version }: { run: Run; version: string }) {
         ),
       )}
       {run.findings && (
-        <EvidencePanel findings={run.findings} version={version} />
+        <EvidencePanel
+          runId={run.id}
+          findings={run.findings}
+          version={version}
+          additionalResults={run.additionalResults}
+        />
       )}
       <p className="run-status" role="status">
         {statuses[run.status]}

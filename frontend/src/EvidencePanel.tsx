@@ -1,5 +1,6 @@
-import { Fragment, useId, useState } from "react";
+import { Fragment, useCallback, useId, useState } from "react";
 import type { Citation, Result } from "./evidence";
+import { ResultChart } from "./ResultChart";
 
 const limitations = new Map([
   [
@@ -80,70 +81,115 @@ export function downloadResult(result: Result) {
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function ResultTable({
+function ResultView({
+  result,
+  runId,
   citation,
-  target,
 }: {
-  citation: Citation;
-  target: string;
+  result: Result;
+  runId: string;
+  citation?: Citation;
 }) {
-  const { result, row, column } = citation;
+  const target = useId() + "-" + result.id;
+  const row = citation?.row;
+  const column = citation?.column;
+  const [chart, setChart] = useState(false);
+  const [reason, setReason] = useState<string>();
+  const showTable = useCallback((message?: string) => {
+    setChart(false);
+    setReason(message);
+  }, []);
   return (
     <>
-      {result.truncated && (
-        <p className="action-error">
-          Truncated result. Only the saved rows are shown and downloaded.
-        </p>
-      )}
-      {result.rows.length === 0 ? (
-        <p id={target} tabIndex={-1}>
-          No matching rows.
-        </p>
-      ) : (
-        <div
-          className="table-scroll"
-          role="region"
-          aria-label="Saved SQL result"
-          tabIndex={0}
+      <div className="result-switch" role="group" aria-label="Result view">
+        <button
+          className="secondary"
+          type="button"
+          aria-pressed={!chart}
+          onClick={() => showTable()}
         >
-          <table>
-            <caption>
-              {result.rows.length} saved{" "}
-              {result.rows.length === 1 ? "row" : "rows"}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Row</th>
-                {result.columns.map((name, i) => (
-                  <th scope="col" key={i}>
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((cells, i) => (
-                <tr key={i}>
-                  <th scope="row">{i + 1}</th>
-                  {cells.map((value, j) => {
-                    const cited = row === i && column === j;
-                    const content =
-                      value === null ? <em>NULL</em> : String(value);
-                    return (
-                      <td
-                        key={j}
-                        id={cited ? target : undefined}
-                        tabIndex={cited ? -1 : undefined}
-                      >
-                        {cited ? <mark>{content}</mark> : content}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          Table
+        </button>
+        <button
+          className="secondary"
+          type="button"
+          aria-pressed={chart}
+          onClick={() => {
+            setReason(undefined);
+            setChart(true);
+          }}
+        >
+          Chart
+        </button>
+      </div>
+      {reason && <p role="status">{reason}</p>}
+      {chart ? (
+        <ResultChart runId={runId} result={result} onTable={showTable} />
+      ) : (
+        <>
+          {citation && (
+            <a href={"#" + target}>
+              {row != null && column != null
+                ? `View row ${row + 1}, column ${column + 1} (${result.columns[column]})`
+                : "View empty result"}
+            </a>
+          )}
+          {result.truncated && (
+            <p className="action-error">
+              Truncated result. Only the saved rows are shown and downloaded.
+            </p>
+          )}
+          {result.rows.length === 0 ? (
+            <p id={target} tabIndex={-1}>
+              No matching rows.
+            </p>
+          ) : (
+            <div
+              className="table-scroll"
+              role="region"
+              aria-label="Saved SQL result"
+              tabIndex={0}
+            >
+              <table>
+                <caption>
+                  {result.rows.length} saved{" "}
+                  {result.rows.length === 1 ? "row" : "rows"}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Row</th>
+                    {result.columns.map((name, i) => (
+                      <th scope="col" key={i}>
+                        {name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.rows.map((cells, i) => (
+                    <tr key={i}>
+                      <th scope="row">{i + 1}</th>
+                      {cells.map((value, j) => {
+                        const cited = row === i && column === j;
+                        const content =
+                          value === null ? <em>NULL</em> : String(value);
+                        return (
+                          <td
+                            key={j}
+                            id={cited ? target : undefined}
+                            tabIndex={cited ? -1 : undefined}
+                          >
+                            {cited ? <mark>{content}</mark> : content}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
       <button
         type="button"
@@ -156,11 +202,17 @@ function ResultTable({
   );
 }
 
-function Finding({ citation, number }: { citation: Citation; number: number }) {
-  const { result, row, column, measure, unit, value, groups, filtered } =
-    citation;
+function Finding({
+  citation,
+  number,
+  runId,
+}: {
+  citation: Citation;
+  number: number;
+  runId: string;
+}) {
+  const { result, row, measure, unit, value, groups, filtered } = citation;
   const receipt = result.execution;
-  const target = useId() + "-" + result.id;
   return (
     <details className="finding">
       <summary>
@@ -170,11 +222,6 @@ function Finding({ citation, number }: { citation: Citation; number: number }) {
           : [measure, value ?? "NULL", unit].filter(Boolean).join(" · ")}
       </summary>
       <div className="finding-content">
-        <a href={"#" + target}>
-          {row !== null && column !== null
-            ? `View row ${row + 1}, column ${column + 1} (${result.columns[column]})`
-            : "View empty result"}
-        </a>
         <dl>
           <dt>Dataset version</dt>
           <dd>
@@ -234,16 +281,20 @@ function Finding({ citation, number }: { citation: Citation; number: number }) {
             ))}
           </ul>
         )}
-        <ResultTable citation={citation} target={target} />
+        <ResultView runId={runId} result={result} citation={citation} />
       </div>
     </details>
   );
 }
 
 export function EvidencePanel({
+  runId,
+  additionalResults,
   findings,
   version,
 }: {
+  runId: string;
+  additionalResults: Result[];
   findings: (Citation | null)[];
   version: string;
 }) {
@@ -253,13 +304,46 @@ export function EvidencePanel({
       {!findings.length && <p>This answer has no saved evidence references.</p>}
       {findings.map((citation, index) =>
         citation && citation.result.version === version ? (
-          <Finding key={index} citation={citation} number={index + 1} />
+          <Finding
+            key={index}
+            runId={runId}
+            citation={citation}
+            number={index + 1}
+          />
         ) : (
           <p className="action-error" key={index}>
             Finding {index + 1} could not be matched to a saved result for this
             dataset version.
           </p>
         ),
+      )}
+      {additionalResults.some((result) => result.version === version) && (
+        <>
+          <h3>Additional query results</h3>
+          <p>
+            These queries ran during this turn. The answer cites the findings
+            above.
+          </p>
+          {additionalResults
+            .filter((result) => result.version === version)
+            .map((result) => (
+              <details className="finding" key={result.id}>
+                <summary>
+                  {result.columns.join(" · ")} ({result.rows.length} rows)
+                </summary>
+                <div className="finding-content">
+                  <p>
+                    Dataset version <code>{result.version}</code>
+                  </p>
+                  <p>
+                    Result ID <code>{result.id}</code>
+                  </p>
+                  <Query result={result} />
+                  <ResultView runId={runId} result={result} />
+                </div>
+              </details>
+            ))}
+        </>
       )}
     </section>
   );
