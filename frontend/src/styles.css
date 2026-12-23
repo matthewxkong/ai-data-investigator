@@ -567,6 +567,32 @@ meter::-moz-meter-bar {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+.result-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+.result-switch [aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.result-chart {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.result-chart button {
+  justify-self: start;
+}
+.plot-canvas {
+  width: 100%;
+  height: clamp(20rem, 40vw, 28rem);
+}
+.evidence .finding + h3 {
+  margin-top: 1.25rem;
+}
 @media (max-width: 640px) {
   .finding-content dl {
     grid-template-columns: minmax(0, 1fr);
