@@ -262,6 +262,7 @@ class InvestigationAgent:
                             dict.fromkeys(finding.result_id for finding in report.findings)
                         ),
                         report=report,
+                        metric_context=metrics,
                     )
                     break
                 if isinstance(action, Clarification) and disclosure is not None:

@@ -1,4 +1,4 @@
-> Current: [W20 investigation conversation](progress/w20.md). W21 adds the evidence panel. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
+> Current: [W22 web MVP](progress/w22.md). W23 adds the agent evaluation harness. The five [W13](progress/w13.md) live benchmark cases await provider configuration.
 
 # Delivery progress
 

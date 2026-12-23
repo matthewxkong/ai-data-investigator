@@ -51,6 +51,7 @@ let api;
 let DatasetOverview;
 let validateCsvFile;
 let investigations;
+let charts;
 let Turn;
 
 class FakeUpload extends EventTarget {
@@ -79,6 +80,7 @@ before(async () => {
   });
   api = await vite.ssrLoadModule("/src/api.ts");
   investigations = await vite.ssrLoadModule("/src/investigations.ts");
+  charts = await vite.ssrLoadModule("/src/chart.ts");
   ({ Turn } = await vite.ssrLoadModule("/src/Conversation.tsx"));
   ({ DatasetOverview } = await vite.ssrLoadModule("/src/DatasetOverview.tsx"));
   ({ validateCsvFile } = await vite.ssrLoadModule("/src/CsvUpload.tsx"));
@@ -161,6 +163,255 @@ test("renders clarification, tool timing and the server answer without local res
   assert.throws(() => investigations.parseRun(body, "another dataset"), {
     code: "invalid_response",
   });
+});
+
+function chartFixture(kind) {
+  const labels = {
+    bar: ["West", "East"],
+    line: ["2026-02-02", "2026-02-01"],
+    scatter: [5, 9],
+  };
+  const rows = labels[kind].map((x, i) => [x, String(i + 1) + ".50"]);
+  const result = {
+    id: "result/42",
+    version: "version-1",
+    columns: ["key", "sales"],
+    rows,
+    truncated: false,
+    execution: { requested_limit: 2 },
+  };
+  const spec = {
+    schema_version: 1,
+    kind,
+    source: {
+      result_id: result.id,
+      dataset_version: result.version,
+      result_truncated: false,
+      requested_limit: 2,
+    },
+    x: {
+      column: 0,
+      label: "key",
+      scale: { bar: "category", line: "date", scatter: "linear" }[kind],
+      unit: "unspecified",
+    },
+    y: { column: 1, label: "sales", scale: "linear", unit: "USD" },
+    points: rows.map(([x, y], source_row) => ({ x, y: Number(y), source_row })),
+    zero_baseline: true,
+  };
+  if (kind === "line") spec.points.reverse();
+  return { result, spec };
+}
+
+test("keeps point identities across category, sorted date, and numeric axes", () => {
+  for (const kind of ["bar", "line", "scatter"]) {
+    const { result, spec } = chartFixture(kind);
+    const parsed = charts.parseChart(spec, result);
+    const trace = charts.plotData(parsed);
+    assert.equal(charts.axisTitle(parsed.y), "sales (USD)");
+    assert.deepEqual(trace.customdata, kind === "line" ? [2, 1] : [1, 2]);
+    assert.equal(trace.type, kind === "bar" ? "bar" : "scatter");
+    if (kind === "scatter") assert.equal(trace.mode, "markers");
+    if (kind === "line") assert.equal(trace.mode, "lines+markers");
+  }
+});
+
+test("rejects mismatched sources, unsafe labels and altered chart points", () => {
+  for (const change of [
+    (spec) => {
+      spec.source.result_id = "another";
+    },
+    (spec) => {
+      spec.source.dataset_version = "old";
+    },
+    (spec) => {
+      spec.source.requested_limit = 4;
+    },
+    (spec) => {
+      spec.points[0].y = 99;
+    },
+    (spec) => {
+      spec.points[1].source_row = 0;
+    },
+    (spec) => {
+      spec.x.label = "<a>key</a>";
+    },
+    (spec) => {
+      spec.zero_baseline = false;
+    },
+    (spec) => {
+      spec.points.pop();
+    },
+  ]) {
+    const { result, spec } = chartFixture("bar");
+    change(spec);
+    assert.throws(() => charts.parseChart(spec, result), /saved result/);
+  }
+});
+
+test("requests a chart for the selected turn and explains table fallback", async ({
+  mock,
+}) => {
+  const { result, spec } = chartFixture("bar");
+  mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "/api/investigations/run%201/evidence/result%2F42/chart");
+    assert.equal(init.credentials, "same-origin");
+    return Response.json({ ...spec, kind: "table", reason: "point_limit" });
+  });
+  const fallback = await charts.readChart("run 1", result, signal);
+  assert.equal(fallback.kind, "table");
+  assert.match(fallback.message, /40 points/);
+});
+
+function evidenceFixture() {
+  const handle = {
+    tool: "run_sql",
+    result_id: "result-42",
+    dataset_version: dataset.version,
+    column_count: 2,
+    returned_rows: 11,
+    truncated: false,
+  };
+  const rows = Array.from({ length: 11 }, (_, index) => [
+    "West",
+    String(index) + ".50",
+  ]);
+  const result = {
+    columns: ["region", "total"],
+    rows,
+    truncated: false,
+    execution: {
+      statement:
+        "SELECT region, SUM(amount) AS total FROM data WHERE region = ? GROUP BY region",
+      parameters: ["West"],
+      where: "region = ?",
+      where_parameter_count: 1,
+      requested_limit: null,
+    },
+  };
+  const saved = {
+    handle,
+    sql: "SELECT region, SUM(amount) AS total FROM data WHERE region = 'West' GROUP BY region",
+    result,
+  };
+  const finding = {
+    result_id: handle.result_id,
+    dataset_version: dataset.version,
+    row: 10,
+    column: 1,
+    measure: "total",
+    value: "10.50",
+    unit: "USD",
+    groups: [{ column: "region", label: "West" }],
+    filtered: true,
+    limitations: [],
+  };
+  const finished = {
+    kind: "finished",
+    outcome: { kind: "answer", text: "Verified value: 10.50 USD." },
+    evidence: [handle.result_id],
+    metric_context: "Amounts are in USD.",
+    report: { findings: [finding], limitations: ["non_causal"] },
+  };
+  const events = [
+    { kind: "tool_succeeded", output: { ...handle }, local_result: saved },
+    finished,
+  ].map((event) => ({ event, created_at: dataset.created_at }));
+  function render(version = dataset.version) {
+    const run = investigations.parseRun(
+      {
+        id: "turn",
+        dataset_id: dataset.id,
+        parent_id: null,
+        turn: 1,
+        status: "completed",
+        question: "Total?",
+        events,
+      },
+      dataset.id,
+    );
+    return renderToStaticMarkup(createElement(Turn, { run, version }));
+  }
+  return { render, result, handle, finding, finished, events };
+}
+
+test("links a finding beyond the preview to the exact saved cell and execution receipt", () => {
+  const html = evidenceFixture().render();
+  const target = html.match(/href="#([^"]+)"/)[1];
+  assert.ok(target.endsWith("result-42"));
+  assert.ok(
+    html.includes('id="' + target + '" tabindex="-1"><mark>10.50</mark>'),
+  );
+  assert.match(html, /View row 11, column 2/);
+  assert.match(html, /Executed SQL/);
+  assert.match(html, /Amounts are in USD/);
+  assert.match(html, /Filter parameters/);
+  assert.match(html, /cannot establish causation/);
+});
+
+test("keeps the original digits of large investigation values", async ({
+  mock,
+}) => {
+  mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response('{"rows":[[9007199254740993]]}'),
+  );
+  const result = await api.request("/investigations/turn", signal);
+  assert.equal(result.rows[0][0], "9007199254740993");
+});
+
+test("prevents stale, mismatched, or missing evidence from producing a link", () => {
+  for (const change of [
+    (fixture) => {
+      fixture.finding.result_id = "other";
+    },
+    (fixture) => {
+      fixture.finished.evidence = [];
+    },
+    (fixture) => {
+      fixture.finding.dataset_version = "old";
+    },
+    (fixture) => {
+      fixture.finding.row = 11;
+    },
+    (fixture) => {
+      fixture.finding.value = "9.50";
+    },
+    (fixture) => {
+      fixture.handle.result_id = "other";
+    },
+    (fixture) => {
+      fixture.events.shift();
+    },
+  ]) {
+    const fixture = evidenceFixture();
+    change(fixture);
+    const html = fixture.render();
+    assert.match(html, /could not be matched/);
+    assert.doesNotMatch(html, /Copy SQL|Download result|<mark>/);
+  }
+  assert.match(evidenceFixture().render("old"), /could not be matched/);
+});
+
+test("distinguishes missing receipts, null cells, truncation, and empty results", () => {
+  const { render, result, handle, finding, events } = evidenceFixture();
+  result.execution = null;
+  result.rows[10][1] = null;
+  finding.value = null;
+  finding.limitations = ["null_value"];
+  assert.match(render(), /Proposed SQL/);
+  assert.match(render(), /<mark><em>NULL<\/em><\/mark>/);
+  result.truncated = handle.truncated = events[0].event.output.truncated = true;
+  assert.match(render(), /Truncated result/);
+  result.truncated =
+    handle.truncated =
+    events[0].event.output.truncated =
+      false;
+  result.rows = [];
+  handle.returned_rows = events[0].event.output.returned_rows = 0;
+  finding.row = finding.column = null;
+  assert.match(render(), /View empty result/);
 });
 
 test("uses background requests for questions and replies and recovers from polling errors", async ({

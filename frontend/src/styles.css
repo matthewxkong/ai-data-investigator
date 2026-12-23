@@ -477,6 +477,131 @@ meter::-moz-meter-bar {
   margin-top: 0.75rem;
 }
 
+.conversation .turn {
+  grid-template-columns: minmax(0, 1fr);
+}
+.evidence {
+  width: 100%;
+  font-size: 0.9rem;
+}
+.evidence h3 {
+  margin: 0 0 0.55rem;
+  font-size: 1rem;
+}
+.finding {
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  margin-top: 0.5rem;
+}
+.evidence summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0.8rem;
+  color: var(--accent);
+}
+.finding[open] > summary {
+  background: #e8f4ef;
+}
+.finding-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.85rem;
+  padding: 0.9rem;
+}
+.finding-content a {
+  color: var(--accent);
+}
+.finding-content dl {
+  display: grid;
+  grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr);
+  gap: 0.4rem 0.65rem;
+}
+.finding-content dt {
+  color: var(--muted);
+}
+.finding-content ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+.query,
+.evidence .table-scroll {
+  width: 100%;
+  min-width: 0;
+}
+.query summary {
+  padding: 0.4rem 0;
+}
+.query pre {
+  background: #112932;
+  color: #e2f5ee;
+  padding: 0.85rem;
+  border-radius: 0.45rem;
+  white-space: pre-wrap;
+}
+.query button {
+  margin: 0 0.6rem 0.6rem 0;
+}
+.evidence caption {
+  text-align: left;
+  padding-bottom: 0.5rem;
+}
+.evidence table {
+  min-width: 100%;
+  width: max-content;
+}
+.evidence th,
+.evidence td {
+  max-width: 17rem;
+  width: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.evidence mark {
+  background: #ffe6a2;
+  padding: 0.15rem;
+  font-weight: 700;
+}
+.evidence td:target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.result-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+.result-switch [aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.result-chart {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.result-chart button {
+  justify-self: start;
+}
+.plot-canvas {
+  width: 100%;
+  height: clamp(20rem, 40vw, 28rem);
+}
+.evidence .finding + h3 {
+  margin-top: 1.25rem;
+}
+@media (max-width: 640px) {
+  .finding-content dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finding-content dt {
+    font-weight: 650;
+  }
+}
+
 .drop-zone {
   display: grid;
   justify-items: start;

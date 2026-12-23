@@ -152,9 +152,30 @@ export async function request(
     );
   }
   if (response.status === 204) return null;
-  const body: unknown = await response.json().catch(() => null);
+  const body: unknown = path.startsWith("/investigations")
+    ? await response
+        .text()
+        .then((text) => JSON.parse(text, preserveLargeNumber))
+        .catch(() => null)
+    : await response.json().catch(() => null);
   if (!response.ok) throw responseError(response.status, body);
   return body;
+}
+
+// Keep the original numeric token for evidence that would otherwise lose integer precision.
+function preserveLargeNumber(
+  _key: string,
+  value: unknown,
+  context?: { source?: string },
+) {
+  if (
+    typeof value === "number" &&
+    Math.abs(value) > Number.MAX_SAFE_INTEGER &&
+    context?.source
+  ) {
+    return context.source;
+  }
+  return value;
 }
 
 export async function checkApi(signal: AbortSignal): Promise<void> {
